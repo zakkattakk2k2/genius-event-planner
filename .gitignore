@@ -3,3 +3,4 @@ firebase.auth.json
 *.log
 node_modules/
 .claude/
+apps-script/.clasp.json
