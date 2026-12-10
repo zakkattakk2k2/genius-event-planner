@@ -138,7 +138,9 @@ onAuthStateChanged(auth, async (u) => {
   }
   S.authError = '';
   S.user = { email, name: u.displayName || '', photo: u.photoURL || '' };
-  try { await ensureUserDoc(); } catch (e) { console.error(e); S.authError = 'Could not load your profile. Try again.'; await signOut(auth); return; }
+  try { // a cold connection can fail the first read, so try a few times before giving up
+    for (let i = 0; ; i++) { try { await ensureUserDoc(); break; } catch (e) { if (i >= 2) throw e; await new Promise((r) => setTimeout(r, 1200)); } }
+  } catch (e) { console.error(e); S.authError = 'Could not load your profile. Try again.'; await signOut(auth); return; }
   startGlobal(); S.ready = true; onRoute(); showWelcome();
 });
 async function ensureUserDoc() {
@@ -723,3 +725,9 @@ document.addEventListener('change', (e) => { const el = e.target.closest('[data-
 document.addEventListener('submit', (e) => { const f = e.target.closest('[data-form="comment"]'); if (!f) return; e.preventDefault();
   const input = $('input', f), text = input.value.trim(); if (!text) return; input.value = '';
   run(() => addDoc(catCol(f.dataset.cat, 'comments'), { by: me(), text, at: serverTimestamp() })); });
+
+/* touch feel: iPhones only show :active while a finger is down if the page listens for touches */
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('click', (ev) => { // a short tick on phones that can vibrate
+  if (navigator.vibrate && ev.isTrusted && !calmMotion() && ev.target.closest?.('button,summary')) navigator.vibrate(8);
+}, true);

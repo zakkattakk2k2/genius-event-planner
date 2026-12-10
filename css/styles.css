@@ -236,3 +236,128 @@ td select.field { min-width: 150px; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; }
   dialog, .btn, .chk { transition-property: opacity, background-color !important; }
 }
+
+/* ==========================================================================
+   Glass layer. Everything below is a layer on top of the styles above: delete
+   this block to go back to the flat look. Soft colour sits behind the page,
+   panels are see-through with a lit top edge, controls are pills. Only things
+   that float over real content (dialog backdrop, toast, popover) are blurred.
+   ========================================================================== */
+:root {
+  --surface: #161b25;
+  --glass: rgba(34, 42, 58, .5);
+  --glass-hi: rgba(62, 74, 98, .55);
+  --glass-lo: rgba(255, 255, 255, .05);
+  --glass-solid: rgba(20, 25, 35, .92);
+  --edge: rgba(255, 255, 255, .14);
+  --hair: rgba(255, 255, 255, .09);
+  --sunk: rgba(0, 0, 0, .28);
+  --lift: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 36px -16px rgba(0, 0, 0, .7);
+  --lift-sm: 0 1px 2px rgba(0, 0, 0, .35);
+  --blur: blur(22px) saturate(180%);
+  --r: 12px; --r-panel: 18px;
+  /* the four colours behind the glass: navy, indigo, gold, amber */
+  --b1: rgba(44, 96, 210, .34); --b2: rgba(92, 78, 200, .24); --b3: rgba(224, 181, 53, .17); --b4: rgba(196, 120, 34, .14);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root:root { --glass: var(--surface); --glass-hi: #232a38; --glass-solid: var(--surface); } }
+@media (prefers-reduced-transparency: reduce) { :root:root { --glass: var(--surface); --glass-hi: #232a38; --glass-solid: var(--surface); --blur: none; } }
+@media (prefers-contrast: more) { :root:root { --glass: var(--surface); --glass-hi: #232a38; --glass-solid: var(--surface); --hair: var(--line); } }
+
+body::before, .welcome::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+  radial-gradient(60vmax 50vmax at 8% -5%, var(--b1), transparent 62%),
+  radial-gradient(55vmax 45vmax at 100% 4%, var(--b2), transparent 62%),
+  radial-gradient(60vmax 50vmax at 88% 100%, var(--b3), transparent 62%),
+  radial-gradient(50vmax 45vmax at 0% 96%, var(--b4), transparent 62%), var(--bg); }
+.welcome { isolation: isolate; }
+
+/* panels */
+.card, .hero, .signin-card { background: var(--glass); border: 1px solid var(--hair); border-radius: var(--r-panel); box-shadow: inset 0 1px 0 var(--edge), var(--lift); }
+.card.attention, .card.on, .hero { background: linear-gradient(color-mix(in srgb, var(--gold) 15%, transparent), transparent 70%), var(--glass); }
+.card.attention, .card.on { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.hero { border-bottom: 1px solid var(--hair); }
+.signin-card { border-top: 1px solid var(--hair); border-radius: 24px; }
+.card.alert { background: linear-gradient(color-mix(in srgb, var(--bad) 13%, transparent), transparent 70%), var(--glass); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.card.locked { background: var(--glass-lo); border: 1px dashed var(--hair); box-shadow: none; }
+.comment, .picker { background: var(--glass-lo); border: 1px solid var(--hair); border-radius: var(--r); }
+.grid { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.card > *, .hero > * { min-width: 0; }
+h1, h3 { overflow-wrap: anywhere; }
+
+/* the sticky bar is solid: content scrolls under it */
+.bar { background: #0d1017; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 1px solid var(--hair); padding-top: env(safe-area-inset-top); }
+
+/* buttons: pills with a lit edge; one filled primary */
+button, a, summary, label, select, input, textarea { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, summary { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.btn { border: 1px solid var(--hair); border-radius: 999px; background: linear-gradient(var(--glass-hi), var(--glass-lo)); box-shadow: inset 0 1px 0 var(--edge), var(--lift-sm); }
+.btn.small { border-radius: 999px; }
+.btn.primary { color: var(--gold-ink); border-color: color-mix(in srgb, var(--gold) 85%, #000); background: linear-gradient(color-mix(in srgb, var(--gold) 78%, #fff), var(--gold)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 14px -6px color-mix(in srgb, var(--gold) 75%, transparent); }
+.btn.good { color: #06240f; border-color: color-mix(in srgb, var(--good) 85%, #000); background: linear-gradient(color-mix(in srgb, var(--good) 78%, #fff), var(--good)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 14px -6px color-mix(in srgb, var(--good) 75%, transparent); }
+.btn.danger.solid { color: #fff; border-color: color-mix(in srgb, var(--bad-fill) 85%, #000); background: linear-gradient(color-mix(in srgb, var(--bad-fill) 80%, #fff), var(--bad-fill)); }
+.btn.dashed, .btn.tinted { background: color-mix(in srgb, var(--gold) 9%, transparent); border: 1px dashed color-mix(in srgb, var(--gold) 60%, transparent); box-shadow: none; }
+.btn.ghost { background: none; border-color: transparent; box-shadow: none; }
+.btn.big { border-radius: 999px; }
+.btn, .seg a, .pill, .chk, .checks .check, .i { transition: transform 240ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, filter 150ms ease; }
+.btn:active:not(:disabled), .seg a:active, button.pill:active, .chk:active:not(:disabled), .checks .check:active, .i:active { transform: scale(.97); filter: brightness(.93); transition-duration: 80ms; }
+a.card:active { background-color: var(--sunk); }
+.back:active, .t-meta a:active { opacity: .5; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--gold) 70%, transparent); background: linear-gradient(var(--glass-hi), var(--glass-lo)); }
+  .btn.primary:hover:not(:disabled) { background: linear-gradient(color-mix(in srgb, var(--gold) 70%, #fff), color-mix(in srgb, var(--gold) 92%, #fff)); }
+  .btn.good:hover:not(:disabled) { background: linear-gradient(color-mix(in srgb, var(--good) 70%, #fff), color-mix(in srgb, var(--good) 92%, #fff)); }
+  .btn.ghost:hover:not(:disabled), .btn.dashed:hover:not(:disabled) { background: var(--gold-soft); }
+  a.card:hover { border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+}
+
+/* tabs: a sunk track with a raised pill for the current one */
+.seg { background: var(--sunk); border-radius: 999px; padding: 3px; gap: 2px; margin: 0; width: fit-content; max-width: 100%; align-self: flex-start; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
+.seg a { border: 0; background: none; border-radius: 999px; padding: 8px 16px; color: var(--ink2); }
+.seg a.on { background: var(--glass-hi); color: var(--gold); border: 0; box-shadow: inset 0 1px 0 var(--edge), 0 3px 10px -4px rgba(0, 0, 0, .6); }
+
+/* fields */
+input[type=text], input[type=date], input[type=number], input[type=url], select.field, textarea { background-color: var(--glass-hi); border: 1px solid var(--hair); border-radius: 10px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); }
+.picker input, .picker input[type] { background: none; border: 0; box-shadow: none; }
+.compose input[type=text] { border-radius: 999px; padding-inline: 16px; }
+option, optgroup { background: var(--surface); color: var(--ink); }
+
+/* pills and chips: selected is tinted and outlined with a tick, never filled */
+.pill { border-radius: 999px; border-color: var(--hair); background: var(--glass-lo); padding: 2px 10px; }
+.chip { border-radius: 999px; }
+.checks .check { border-radius: 999px; border-color: var(--hair); background: var(--glass-hi); }
+.checks .check:has(input:checked) { background: var(--gold-soft); border-color: var(--gold); color: var(--ink); }
+.checks .check:has(input:checked)::before { content: "\2713"; color: var(--gold); font-weight: 700; margin-right: -4px; }
+.chk { border-radius: 50%; width: 26px; height: 26px; border-color: rgba(255, 255, 255, .28); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
+.chk.s-doing { background: radial-gradient(circle, var(--gold) 0 40%, transparent 46%); }
+.chk.s-done { background-color: var(--gold); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 10px -4px color-mix(in srgb, var(--gold) 75%, transparent); }
+.bar-track { background: var(--sunk); height: 6px; }
+.bar-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 75%, #fff), var(--gold)); }
+.check input { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+.check input::before { box-shadow: 0 2px 5px rgba(0, 0, 0, .4); }
+
+/* things that float over the page: the only places that blur */
+dialog { background: var(--glass-solid); border: 1px solid var(--hair); border-radius: 24px; box-shadow: inset 0 1px 0 var(--edge), 0 30px 70px -20px rgba(0, 0, 0, .8); }
+dialog::backdrop { background: rgba(4, 8, 14, .45); -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); }
+.dlg-b { overscroll-behavior: contain; }
+#toast { background: color-mix(in srgb, var(--ink) 82%, transparent); color: var(--bg); border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 600; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.pop { background: color-mix(in srgb, #2b3344 82%, transparent); border-color: var(--hair); border-radius: 14px; box-shadow: inset 0 1px 0 var(--edge), 0 14px 34px -10px rgba(0, 0, 0, .7); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.w-grid i { border-radius: 7px; background: var(--glass-hi); border-color: var(--hair); box-shadow: inset 0 1px 0 var(--edge); }
+td, .list > li { border-top-color: var(--hair); }
+
+@media (max-width: 640px) {
+  dialog { border-radius: 24px 24px 0 0; }
+  .seg { width: auto; align-self: stretch; overflow-x: auto; }
+  .seg a { flex: 1 0 auto; text-align: center; padding-inline: 13px; }
+}
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+  .btn, .seg a, select.field { min-height: 44px; }
+  .seg a { display: inline-flex; align-items: center; justify-content: center; }
+  .btn.small, button.pill { min-height: 36px; }
+  body:has(dialog[open]) { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .seg a, .pill, .chk, .checks .check, .i { transition: background-color 150ms ease, border-color 150ms ease; }
+  .btn:active:not(:disabled), .seg a:active, button.pill:active, .chk:active:not(:disabled), .checks .check:active, .i:active { transform: none; }
+}
+@media print { body::before { display: none; } }
