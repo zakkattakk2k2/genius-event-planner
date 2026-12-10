@@ -1,0 +1,5 @@
+firebase.auth.json
+.firebase/
+*.log
+node_modules/
+.claude/

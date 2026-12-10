@@ -1,0 +1,108 @@
+rules_version = '2';
+// Access model
+//   Owner (users/{email}.role == 'admin')  sees and edits everything
+//   Main organiser (event.roles[email] == 'organiser')  runs one event
+//   Team lead / helper  see what the event's visibility settings allow
+// Restricted content lives in its own documents so it never reaches a browser that may not read it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function email() { return request.auth.token.email; }
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && email().matches('^[^@]+@geniuspremium[.]com$');
+    }
+    function userPath() { return /databases/$(database)/documents/users/$(email()); }
+    function myRole() { return exists(userPath()) ? get(userPath()).data.role : 'none'; }
+    function isAdmin() { return signedIn() && myRole() == 'admin'; }
+    function bootPath() { return /databases/$(database)/documents/config/bootstrap; }
+    function evData(id) { return get(/databases/$(database)/documents/events/$(id)).data; }
+    function evRole(e) { return e.roles.get(email(), 'none'); }
+    function tier(e) {
+      return isAdmin() ? 4 : (evRole(e) == 'organiser' ? 3 : (evRole(e) == 'lead' ? 2 : (evRole(e) == 'helper' ? 1 : 0)));
+    }
+    function manages(e) { return signedIn() && tier(e) >= 3; }
+    function onEvent(e) { return signedIn() && (isAdmin() || email() in e.memberEmails); }
+    function seesSection(e, key) {
+      return signedIn() && (tier(e) >= 3
+        || (tier(e) >= 1 && tier(e) >= e.sections[key].minTier)
+        || email() in e.sections[key].allow);
+    }
+    function seesCat(e, catId) {
+      return signedIn() && catId in e.cats && (tier(e) >= 3
+        || e.cats[catId].lead == email() || email() in e.cats[catId].team
+        || (tier(e) >= 1 && tier(e) >= e.cats[catId].minTier)
+        || email() in e.cats[catId].allow);
+    }
+    function leads(e, catId) {
+      return signedIn() && catId in e.cats && (tier(e) >= 3 || e.cats[catId].lead == email());
+    }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /config/bootstrap {
+      allow get: if signedIn();
+      allow create: if signedIn();
+    }
+    match /users/{u} {
+      allow read: if signedIn();
+      // The first person ever to sign in becomes the owner (created together with config/bootstrap).
+      allow create: if signedIn() && (isAdmin() || (u == email() && (request.resource.data.role == 'member'
+        || (request.resource.data.role == 'admin' && !exists(bootPath()) && existsAfter(bootPath())))));
+      allow update: if signedIn() && (isAdmin() || (u == email() && request.resource.data.role == resource.data.role));
+      allow delete: if isAdmin();
+    }
+    match /library/{id} {
+      allow read, create: if signedIn();
+      allow update, delete: if isAdmin();
+    }
+    match /events/{id} {
+      allow read: if onEvent(resource.data);
+      allow create: if signedIn() && (isAdmin()
+        || (myRole() == 'creator' && request.resource.data.roles[email()] == 'organiser'));
+      allow update: if manages(resource.data);
+      allow delete: if isAdmin();
+
+      match /activity/{a} {
+        allow read: if onEvent(evData(id));
+        allow create: if onEvent(evData(id)) && request.resource.data.by == email();
+      }
+      match /secure/{key} {
+        allow read: if seesSection(evData(id), key);
+        allow write: if manages(evData(id));
+      }
+      match /cats/{catId} {
+        allow read: if seesCat(evData(id), catId);
+        allow create, delete: if manages(evData(id));
+        // A lead may update progress and ask for approval, but may not approve or change the rules of the team.
+        allow update: if manages(evData(id)) || (leads(evData(id), catId)
+          && onlyChanges(['wa', 'leadAck', 'approval', 'notes'])
+          && request.resource.data.approval.status in ['draft', 'pending']);
+
+        match /private/{docId} {
+          allow read: if seesCat(evData(id), catId)
+            && (leads(evData(id), catId) || seesSection(evData(id), 'budget'));
+          allow create, delete: if manages(evData(id));
+          allow update: if manages(evData(id)) || (leads(evData(id), catId) && onlyChanges(['actual']));
+        }
+        match /tasks/{t} {
+          allow read: if seesCat(evData(id), catId);
+          allow create, delete: if leads(evData(id), catId);
+          allow update: if leads(evData(id), catId) || (seesCat(evData(id), catId) && resource.data.owner == email()
+            && onlyChanges(['status', 'doneAt', 'doneBy', 'ack', 'ackAt', 'notes']));
+        }
+        match /items/{i} {
+          allow read: if seesCat(evData(id), catId);
+          allow write: if leads(evData(id), catId);
+        }
+        match /comments/{c} {
+          allow read: if seesCat(evData(id), catId);
+          allow create: if seesCat(evData(id), catId) && request.resource.data.by == email();
+          allow delete: if resource.data.by == email() || manages(evData(id));
+        }
+        match /activity/{a} {
+          allow read: if seesCat(evData(id), catId);
+          allow create: if seesCat(evData(id), catId) && request.resource.data.by == email();
+        }
+      }
+    }
+  }
+}
