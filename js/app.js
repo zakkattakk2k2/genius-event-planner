@@ -480,7 +480,7 @@ function catView(catId) {
     ${d.brief ? `<div class="card"><span class="label">What is needed</span><p class="pre">${esc(d.brief)}</p></div>` : ''}</div>
   <div class="grid two">
     <div class="card"><span class="label">Budget</span>${st.budget ? `<div class="kv"><span>Allowed</span><b class="num">${range(st.budget.min, st.budget.max)}</b></div>
-      <div class="kv"><span>Spent so far</span><b class="num">${money(st.budget.actual || 0)}</b></div>${L ? `<div><button class="btn small" data-act="spendDialog" data-cat="${catId}">Update spend</button></div>` : ''}` : `<div class="row"><span class="pill">Restricted</span>${info('You have not been given access to budgets.')}</div>`}</div>
+      <div class="kv"><span>Spent so far</span><b class="num">${money(st.budget.actual || 0)}</b></div>${L ? `<div class="row">${M ? `<button class="btn small" data-act="catBudgetDialog" data-cat="${catId}">Edit budget</button>` : ''}<button class="btn small" data-act="spendDialog" data-cat="${catId}">Update spend</button></div>` : ''}` : `<div class="row"><span class="pill">Restricted</span>${info('You have not been given access to budgets.')}</div>`}</div>
     <div class="card"><span class="label">WhatsApp group</span><div class="pills">${waPill(wa)}</div>
       ${wa.link ? `<a class="small" href="${esc(wa.link)}" target="_blank" rel="noopener">Open the group link</a>` : ''}${L ? `<div><button class="btn small" data-act="waDialog" data-cat="${catId}">Update</button></div>` : ''}</div>
   </div>
@@ -688,6 +688,9 @@ A.approve = (el) => run(async () => { await updateDoc(catRef(el.dataset.cat), { 
 A.requestChanges = (el) => dialog('Ask for changes', fld('What should change', 'note', '', { area: 1, req: 1, hint: 'For example: add fruit platters, remove the fizzy drinks.' }), async (f) => {
   await updateDoc(catRef(el.dataset.cat), { approval: { status: 'changes', by: me(), at: serverTimestamp(), note: f.note.trim() } }); log(el.dataset.cat, `asked for changes: ${f.note.trim()}`);
 }, 'Send');
+A.catBudgetDialog = (el) => { const catId = el.dataset.cat, b = S.cats[catId].budget || {};
+  dialog(`Budget for ${S.ev.cats[catId].name}`, `<div class="f2">${fld('From (R)', 'min', b.min, { type: 'number' })}${fld('Up to (R)', 'max', b.max, { type: 'number' })}</div>${fld('Spent so far (R)', 'actual', b.actual || 0, { type: 'number' })}`, async (f) => {
+    await setDoc(catRef(catId, 'private', 'budget'), { min: numOrNull(f.min), max: numOrNull(f.max), actual: Number(f.actual) || 0 }, { merge: true }); log(catId, 'updated the budget'); }); };
 A.spendDialog = (el) => { const catId = el.dataset.cat; dialog('Spent so far', fld('Total spent (R)', 'actual', S.cats[catId].budget?.actual, { type: 'number', req: 1 }), async (f) => {
   await updateDoc(catRef(catId, 'private', 'budget'), { actual: Number(f.actual) || 0 }); log(catId, 'updated the amount spent'); }); };
 A.waDialog = (el) => { const catId = el.dataset.cat, wa = S.cats[catId].doc.wa || {};
