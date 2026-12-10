@@ -144,7 +144,7 @@ onAuthStateChanged(auth, async (u) => {
   startGlobal(); S.ready = true; onRoute(); showWelcome();
 });
 async function ensureUserDoc() {
-  const ref = doc(db, 'users', me()); const base = { name: S.user.name, photo: S.user.photo, lastSeen: serverTimestamp() };
+  const ref = doc(db, 'users', me()); const base = { name: S.user.name, photo: S.user.photo, lastSeen: serverTimestamp(), online: true };
   const snap = await getDoc(ref);
   if (snap.exists()) { await updateDoc(ref, base); S.me = { ...snap.data(), ...base }; return; }
   try { // the very first person to sign in becomes the owner
@@ -153,8 +153,31 @@ async function ensureUserDoc() {
     b.set(ref, { ...base, role: 'admin' }); await b.commit(); S.me = { ...base, role: 'admin' };
   } catch { await setDoc(ref, { ...base, role: 'member' }); S.me = { ...base, role: 'member' }; }
 }
-function stopAll() { globalUnsubs.forEach((f) => f()); globalUnsubs = []; closeEvent(); }
+const ONLINE_MS = 200000;
+let beatTimer = null;
+function beat(on = !document.hidden) {
+  if (!S.user) return;
+  updateDoc(doc(db, 'users', me()), { online: on, lastSeen: serverTimestamp() }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => beat());
+window.addEventListener('pagehide', () => beat(false));
+function onlineNow() {
+  const now = Date.now();
+  return Object.entries(S.users).filter(([e, u]) => e === me() || (u.online && u.lastSeen?.toMillis && now - u.lastSeen.toMillis() < ONLINE_MS))
+    .map(([e]) => e).sort((a, b) => (b === me()) - (a === me()) || nm(a).localeCompare(nm(b)));
+}
+function avatar(e) {
+  const u = S.users[e] || {}, initials = nm(e).split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  return `<span class="av">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : esc(initials)}</span>`;
+}
+function onlineHtml() {
+  const on = onlineNow(); if (!on.length) return '';
+  const names = on.map((e) => nm(e) + (e === me() ? ' (you)' : '')).join('\n');
+  return `<button type="button" class="online" data-act="info" data-info="${esc('Online now\n' + names)}" aria-label="${on.length} online now">${on.slice(0, 4).map(avatar).join('')}${on.length > 4 ? `<span class="av more">+${on.length - 4}</span>` : ''}<span class="on-count"><i></i>${on.length} online</span></button>`;
+}
+function stopAll() { globalUnsubs.forEach((f) => f()); globalUnsubs = []; clearInterval(beatTimer); closeEvent(); }
 function startGlobal() {
+  clearInterval(beatTimer); beatTimer = setInterval(() => { if (!document.hidden) beat(true); render(); }, 75000);
   globalUnsubs.push(onSnapshot(collection(db, 'users'), (s) => {
     S.users = {}; s.forEach((d) => { S.users[d.id] = d.data(); });
     if (S.users[me()]) S.me = S.users[me()];
@@ -256,9 +279,9 @@ function view() {
   else if (!S.ev) body = '<div class="boot">Loading event…</div>';
   else body = S.route.page === 'cat' ? catView(S.route.catId) : eventView();
   return `<header class="bar"><div class="bar-in">
-    <a href="#/" class="wm-link" aria-label="Genius Premium Tuition, all events" style="text-decoration:none">${wordmark()}</a><span class="product">Event Planner</span><span class="spacer"></span>
+    <a href="#/" class="wm-link" aria-label="Genius Premium Tuition, all events" style="text-decoration:none">${wordmark()}</a><span class="product">Event Planner</span><span class="spacer"></span>${onlineHtml()}
     ${isAdmin() ? '<a class="btn ghost small" href="#/people">People</a>' : ''}
-    <span class="who">${S.user.photo ? `<img src="${esc(S.user.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="who-name">${esc(nm(me()))}</span></span>
+    <span class="who"><span class="who-name">${esc(nm(me()))}</span></span>
     <button class="btn ghost small" data-act="signOut">Sign out</button></div></header>
   <main class="wrap">${body}</main>`;
 }
@@ -532,7 +555,7 @@ function bump(roles, email, role) { if (email && (ROLE_RANK[roles[email]] || 0) 
 
 const A = {}; // click actions
 A.signIn = () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ hd: DOMAIN, prompt: 'select_account' }); signInWithPopup(auth, p).catch((e) => { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') { S.authError = 'Sign-in did not complete. Allow pop-ups for this site and try again.'; render(); } }); };
-A.signOut = () => signOut(auth);
+A.signOut = async () => { try { await updateDoc(doc(db, 'users', me()), { online: false }); } catch {} signOut(auth); };
 A.tab = (el) => { S.tab = el.dataset.tab; render(); };
 A.toggleArchived = () => { S.showArchived = !S.showArchived; render(); };
 A.chipRemove = (el) => el.closest('.chip').remove();

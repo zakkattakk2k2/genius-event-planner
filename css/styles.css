@@ -361,3 +361,32 @@ td, .list > li { border-top-color: var(--hair); }
   .btn:active:not(:disabled), .seg a:active, button.pill:active, .chk:active:not(:disabled), .checks .check:active, .i:active { transform: none; }
 }
 @media print { body::before { display: none; } }
+
+/* who is online (top bar) */
+.online { display: inline-flex; align-items: center; border: 1px solid var(--hair); border-radius: 999px; padding: 3px 12px 3px 4px; min-height: 36px; cursor: pointer; background: linear-gradient(var(--glass-hi), var(--glass-lo)); box-shadow: inset 0 1px 0 var(--edge), var(--lift-sm); transition: transform 240ms var(--ease-out), filter 150ms ease; }
+.online:active { transform: scale(.97); filter: brightness(.93); transition-duration: 80ms; }
+.av { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; background: #2b3344; color: var(--ink); font-size: 11px; font-weight: 700; box-shadow: 0 0 0 2px #0d1017; }
+.av + .av { margin-left: -8px; }
+.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av.more { background: var(--gold-soft); color: var(--gold); }
+.on-count { display: inline-flex; align-items: center; gap: 6px; margin-left: 9px; font-size: 13px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.on-count i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
+.pop { white-space: pre-line; }
+@media (max-width: 560px) { .online .av:nth-child(n+3):not(.more) { display: none; } .on-count { font-size: 0; gap: 0; margin-left: 7px; } .online { padding-right: 9px; } }
+
+/* dropdown lists as a glass menu (browsers that allow styling the list; others keep their native picker) */
+@supports (appearance: base-select) {
+  select.field, select.field::picker(select) { appearance: base-select; }
+  select.field { display: flex; align-items: center; justify-content: space-between; gap: 10px; background-image: none; padding-right: 12px; cursor: pointer; }
+  select.field::picker-icon { color: var(--ink2); transition: rotate 200ms var(--ease-out); }
+  select.field:open::picker-icon { rotate: 180deg; }
+  select.field:open { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+  select.field::picker(select) { margin-top: 6px; padding: 6px; border: 1px solid var(--hair); border-radius: 16px; background: linear-gradient(#242b3a, #1a202c); box-shadow: inset 0 1px 0 var(--edge), 0 22px 50px -12px rgba(0, 0, 0, .85); opacity: 1; transform: none; transform-origin: top center; transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out), overlay 160ms allow-discrete, display 160ms allow-discrete; }
+  select.field:not(:open)::picker(select) { opacity: 0; transform: scale(.97) translateY(-4px); }
+  @starting-style { select.field:open::picker(select) { opacity: 0; transform: scale(.97) translateY(-4px); } }
+  select.field option { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 40px; border-radius: 10px; background: none; color: var(--ink); font-weight: 500; cursor: pointer; transition: background-color 120ms ease; }
+  select.field option + option { margin-top: 2px; }
+  select.field option:hover, select.field option:focus-visible { background: var(--glass-hi); outline: none; }
+  select.field option:checked { background: var(--gold-soft); color: var(--gold); font-weight: 600; }
+  select.field option::checkmark { order: 1; margin-left: auto; color: var(--gold); font-weight: 700; }
+}
