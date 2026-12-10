@@ -44,7 +44,8 @@ const S = {
   route: { page: 'list' }, tab: 'overview', showArchived: false,
   ev: null, evId: null, evMissing: false, secure: {}, cats: {}, evActivity: [],
 };
-let globalUnsubs = [], evUnsubs = [], secUnsubs = {}, catUnsubs = {};
+let globalUnsubs = [], evUnsubs = [], secUnsubs = {}, catUnsubs = {}, progUnsubs = {};
+const PROG = {}, PROG_READY = {}; // task counts per event, so the Events page can show progress without loading every task
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -175,7 +176,7 @@ function onlineHtml() {
   const names = on.map((e) => nm(e) + (e === me() ? ' (you)' : '')).join('\n');
   return `<button type="button" class="online" data-act="info" data-info="${esc('Online now\n' + names)}" aria-label="${on.length} online now">${on.slice(0, 4).map(avatar).join('')}${on.length > 4 ? `<span class="av more">+${on.length - 4}</span>` : ''}<span class="on-count"><i></i>${on.length} online</span></button>`;
 }
-function stopAll() { globalUnsubs.forEach((f) => f()); globalUnsubs = []; clearInterval(beatTimer); closeEvent(); }
+function stopAll() { globalUnsubs.forEach((f) => f()); globalUnsubs = []; Object.values(progUnsubs).forEach((f) => f()); progUnsubs = {}; clearInterval(beatTimer); closeEvent(); }
 function startGlobal() {
   clearInterval(beatTimer); beatTimer = setInterval(() => { if (!document.hidden) beat(true); render(); }, 75000);
   globalUnsubs.push(onSnapshot(collection(db, 'users'), (s) => {
@@ -196,8 +197,37 @@ function subscribeEvents() {
   if (eventsAsAdmin === isAdmin() && S._evListUnsub) return;
   S._evListUnsub?.(); eventsAsAdmin = isAdmin();
   const q = isAdmin() ? collection(db, 'events') : query(collection(db, 'events'), where('memberEmails', 'array-contains', me()));
-  S._evListUnsub = onSnapshot(q, (s) => { S.events = s.docs.map(snapData); render(); }, (e) => console.warn('events', e.code));
+  S._evListUnsub = onSnapshot(q, (s) => { S.events = s.docs.map(snapData); syncProgress(); render(); }, (e) => console.warn('events', e.code));
   globalUnsubs.push(() => { S._evListUnsub?.(); S._evListUnsub = null; });
+}
+
+/* ---------- task counts ---------- */
+function syncProgress() {
+  const ids = new Set(S.events.map((e) => e.id)); if (S.evId && S.ev) ids.add(S.evId);
+  for (const id of Object.keys(progUnsubs)) if (!ids.has(id)) { progUnsubs[id](); delete progUnsubs[id]; }
+  for (const id of ids) if (!progUnsubs[id]) progUnsubs[id] = onSnapshot(doc(db, 'events', id, 'meta', 'progress'), (d) => {
+    PROG[id] = d.exists() ? d.data() : {}; PROG_READY[id] = true;
+    if (id === S.evId) Object.keys(S.cats).forEach(reconcile);
+    render();
+  }, () => {});
+}
+// Whoever has a team open keeps its count honest: if the stored count differs from the real tasks, correct it.
+function reconcile(catId) {
+  const id = S.evId, st = S.cats[catId]; if (!id || !st || !st.tasksReady || !PROG_READY[id]) return;
+  const total = st.tasks.length, done = st.tasks.filter((t) => t.status === 'done').length;
+  const cur = PROG[id]?.cats?.[catId] || { done: 0, total: 0 };
+  if (cur.done === done && cur.total === total) return;
+  setDoc(doc(db, 'events', id, 'meta', 'progress'), { cats: { [catId]: { done, total } } }, { merge: true }).catch(() => {});
+}
+function eventProgress(e) {
+  const pr = PROG[e.id]?.cats || {}; let done = 0, total = 0;
+  for (const k of Object.keys(e.cats || {})) { done += pr[k]?.done || 0; total += pr[k]?.total || 0; }
+  return { done, total, pct: total ? Math.round(done / total * 100) : 0 };
+}
+function progressHtml(e) {
+  const p = eventProgress(e);
+  return `<div><div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}" aria-label="Tasks done"><div class="bar-fill" style="width:${p.pct}%"></div></div>
+    <div class="small muted row between" style="margin-top:6px"><span>${p.total ? `${p.done} of ${p.total} tasks done` : 'No tasks yet'}</span>${p.total ? `<span class="num">${p.pct}%</span>` : ''}</div></div>`;
 }
 
 /* ---------- routing + event subscriptions ---------- */
@@ -238,7 +268,9 @@ function syncSubs() {
   for (const catId of Object.keys(S.ev.cats || {})) {
     if (!seesCat(catId) || catUnsubs[catId]) continue;
     const base = ['events', id, 'cats', catId]; const st = S.cats[catId] = { doc: {}, budget: null, tasks: [], items: [], comments: [], activity: [] };
-    const sub = (key, q) => onSnapshot(q, (s) => { st[key] = s.docs.map(snapData); render(); }, () => {});
+    const sub = (key, q) => onSnapshot(q, (s) => { st[key] = s.docs.map(snapData);
+      if (key === 'tasks' && !s.metadata.fromCache && !s.metadata.hasPendingWrites) { st.tasksReady = true; reconcile(catId); }
+      render(); }, () => {});
     catUnsubs[catId] = [
       onSnapshot(doc(db, ...base), (d) => { st.doc = d.exists() ? d.data({ serverTimestamps: 'estimate' }) : {}; render(); }, () => {}),
       sub('tasks', query(collection(db, ...base, 'tasks'), orderBy('createdAt'))),
@@ -302,6 +334,7 @@ function listView() {
     const n = Object.keys(e.cats || {}).length, p = Object.keys(e.roles || {}).length;
     return `<a class="card ev-card" href="#/e/${e.id}"><div class="row between"><span class="ev-when">${esc(e.date ? fmtDate(e.date) : 'Date not set')}</span><span class="small muted">${esc(when)}</span></div>
       <div><h3>${esc(e.name)}</h3><div class="ev-sub">${esc([e.type, e.city].filter(Boolean).join(' · '))}</div></div>
+      ${progressHtml(e)}
       <div class="pills"><span class="pill gold">${role}</span><span class="pill">${n} team${n === 1 ? '' : 's'}</span><span class="pill">${p} ${p === 1 ? 'person' : 'people'}</span></div></a>`;
   };
   return `<div class="row between"><h1 class="large">Events</h1>${canCreate() ? '<button class="btn dashed" data-act="eventDialog">+ New Event</button>' : ''}</div>

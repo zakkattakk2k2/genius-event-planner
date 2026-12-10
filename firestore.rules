@@ -65,6 +65,10 @@ service cloud.firestore {
         allow read: if onEvent(evData(id));
         allow create: if onEvent(evData(id)) && request.resource.data.by == email();
       }
+      // Task counts only (no task content), so every member can see overall progress.
+      match /meta/{docId} {
+        allow read, write: if onEvent(evData(id));
+      }
       match /secure/{key} {
         allow read: if seesSection(evData(id), key);
         allow write: if manages(evData(id));
