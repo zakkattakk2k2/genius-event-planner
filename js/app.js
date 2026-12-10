@@ -32,6 +32,8 @@ const DEFAULT_LIBRARY = [
   ['Food', 'review'], ['Drinks and snacks', 'review'], ['Decor', 'review'], ['Helpers (GIs)', 'none'],
   ['Security', 'none'], ['Venue', 'review'], ['Photography', 'none'], ['Music and entertainment', 'none'], ['Transport', 'none'],
 ];
+const FREQ = { daily: 'Every day', weekdays: 'Every weekday', twice: 'Twice a week (Mon and Thu)', weekly: 'Once a week (Monday)', off: 'Never' };
+const AUDIENCE = { owner: ['Owners (Bronwyn)', 'Full update on this event'], organiser: ['Main organiser', 'Full update on this event'], delegate: ['Team leads and helpers', 'A reminder of their own open tasks only'] };
 const APPROVAL = {
   draft: ['Not sent yet', ''], pending: ['Waiting for approval', 'warn'],
   approved: ['Approved', 'good'], changes: ['Changes requested', 'bad'],
@@ -394,6 +396,9 @@ function accessTab() {
       <td><select class="field" id="role-${esc(em)}" aria-label="Role for ${esc(nm(em))}" data-change="setRole" data-email="${esc(em)}">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}" ${r === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
       <td><button class="btn small ghost danger" data-act="removePerson" data-email="${esc(em)}">Remove</button></td></tr>`).join('')}
     </tbody></table></div><p class="small muted">Owners can always see everything and are not listed here.</p></div>
+  <div class="card"><h2>Update emails</h2><p class="small muted">Emails go out at 07:00 and cover everything since the previous one: what was completed, what is overdue, what is waiting for approval, and new comments.</p>
+    <div class="table-wrap"><table><thead><tr><th>Who</th><th>What they get</th><th>How often</th></tr></thead><tbody>
+    ${Object.entries(AUDIENCE).map(([k, [who, what]]) => `<tr><td><b>${who}</b></td><td>${what}</td><td><select class="field" id="dg-${k}" aria-label="How often for ${who}" data-change="setDigest" data-aud="${k}">${Object.entries(FREQ).map(([v, l]) => `<option value="${v}" ${(e.digest?.[k] || 'daily') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
   <div class="card"><h2>Who can see what</h2><p class="small muted">Pick the lowest level that can see each part, then add individual people as exceptions. A team's own lead and members can always see their team. Everyone else sees that it exists but is marked restricted.</p>
     <div class="table-wrap"><table><thead><tr><th>Part</th><th>Visible to</th><th>Also allowed</th><th></th></tr></thead><tbody>
     ${pol('Theme', 'section', 'theme', e.sections.theme)}${pol('Budget', 'section', 'budget', e.sections.budget)}
@@ -527,7 +532,7 @@ A.eventDialog = (el) => {
     chosen.forEach((l, i) => { cats['c' + Date.now().toString(36) + i] = { name: l.name, lead: null, team: [], minTier: 1, allow: [], order: i, _mode: l.approvalMode }; });
     const manifest = Object.fromEntries(Object.entries(cats).map(([k, { _mode, ...c }]) => [k, c]));
     const ref = await addDoc(collection(db, 'events'), { ...base, status: 'active', roles, memberEmails: Object.keys(roles), cats: manifest,
-      sections: { theme: { minTier: 1, allow: [] }, budget: { minTier: 3, allow: [] } }, createdBy: me(), createdAt: serverTimestamp() });
+      sections: { theme: { minTier: 1, allow: [] }, budget: { minTier: 3, allow: [] } }, digest: { owner: 'daily', organiser: 'daily', delegate: 'daily' }, createdBy: me(), createdAt: serverTimestamp() });
     const b = writeBatch(db);
     for (const [k, c] of Object.entries(cats)) {
       b.set(doc(db, 'events', ref.id, 'cats', k), { approvalMode: c._mode || 'none', approval: { status: 'draft' }, wa: { needed: false, created: false, link: '' } });
@@ -675,6 +680,7 @@ C.taskStatus = (el) => run(async () => { const catId = el.dataset.cat, t = S.cat
 C.setRole = (el) => run(async () => { const roles = { ...S.ev.roles, [el.dataset.email]: el.value };
   if (el.dataset.email === me() && !isAdmin() && el.value !== 'organiser') { toast('You cannot lower your own role.'); render(); return; }
   await updateDoc(evRef(), { roles }); log(null, `made ${nm(el.dataset.email)} a ${ROLE_LABEL[el.value].toLowerCase()}`); });
+C.setDigest = (el) => run(async () => { await updateDoc(evRef(), { ['digest.' + el.dataset.aud]: el.value }); log(null, `set update emails for ${AUDIENCE[el.dataset.aud][0].toLowerCase()} to ${FREQ[el.value].toLowerCase()}`); }, 'Saved.');
 C.setUserRole = (el) => run(() => updateDoc(doc(db, 'users', el.dataset.email), { role: el.value }), 'Saved.');
 
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el) return; if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault(); A[el.dataset.act]?.(el, e); });
