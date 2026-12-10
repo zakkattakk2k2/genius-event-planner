@@ -6,7 +6,8 @@
  *   - owners and main organisers: a full update for each event they run
  *     (how often each group is emailed is set per event on the site, under People and access)
  *   - everyone else with open tasks: a short reminder of their own tasks only
- * Run setup() once to switch on the daily trigger.
+ *   - anyone newly added to an event: a one-off email saying so (checked every 10 minutes)
+ * Run setup() once to switch on the triggers.
  */
 var PROJECT = 'genius-event-planner';
 var SITE = 'https://zakkattakk2k2.github.io/genius-event-planner/';
@@ -16,6 +17,8 @@ var C = { ink: '#231f20', soft: '#5b5a5c', line: '#e2e0dc', gold: '#f5b324', goo
 function setup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sendDailyDigest').timeBased().everyDays(1).atHour(SEND_HOUR).inTimezone('Africa/Johannesburg').create();
+  ScriptApp.newTrigger('notifyNewMembers').timeBased().everyMinutes(10).create();
+  notifyNewMembers();
   sendDailyDigest();
 }
 
@@ -199,4 +202,38 @@ function logRun(now, fullCount, personalCount, eventCount) {
     if (sh.getLastRow() === 0) sh.appendRow(['Sent at', 'Active events', 'Full updates sent', 'Personal reminders sent']);
     sh.appendRow([now, eventCount, fullCount, personalCount]);
   } catch (err) { console.warn(err); }
+}
+
+/* ---------- "you have been added" emails ---------- */
+var ROLE_TEXT = { organiser: 'main organiser', lead: 'a team lead', helper: 'a helper' };
+function notifyNewMembers() {
+  var props = PropertiesService.getScriptProperties();
+  var events = listDocs('events').filter(function (e) { return e.status !== 'archived'; });
+  if (!events.length) return;
+  var usersLoaded = false;
+  events.forEach(function (ev) {
+    var key = 'told_' + ev.id, told = JSON.parse(props.getProperty(key) || '[]'), roles = ev.roles || {};
+    var fresh = Object.keys(roles).filter(function (e) { return told.indexOf(e) === -1; });
+    if (!fresh.length) return;
+    if (!usersLoaded) { listDocs('users').forEach(function (u) { USERS[u.id] = u; }); usersLoaded = true; }
+    var link = SITE + '#/e/' + ev.id;
+    fresh.forEach(function (email) {
+      if (email !== ev.createdBy) {
+        var mine = [];
+        Object.keys(ev.cats || {}).forEach(function (id) {
+          var c = ev.cats[id];
+          if (c.lead === email) mine.push(row('You are leading <b>' + esc(c.name) + '</b>', ''));
+          else if ((c.team || []).indexOf(email) !== -1) mine.push(row('You are on the <b>' + esc(c.name) + '</b> team', ''));
+        });
+        var html = '<p style="font-size:16px;margin:18px 0 6px">Hi ' + esc(nm(email).split(' ')[0]) + ',</p>' +
+          '<p style="font-size:16px;margin:0 0 4px">You have been added to <b>' + esc(ev.name) + '</b> as ' + (ROLE_TEXT[roles[email]] || 'a helper') + '.</p>' +
+          '<p style="font-size:14px;color:' + C.soft + ';margin:0">' + esc([ev.date ? nice(ev.date) : 'Date to be confirmed', ev.venue, ev.city].filter(String).join(' · ')) + '</p>' +
+          block('Your part', mine) +
+          '<p style="margin:22px 0 0"><a href="' + link + '" style="background:' + C.gold + ';color:' + C.ink + ';font-weight:bold;text-decoration:none;padding:11px 18px;border-radius:10px;display:inline-block">Open the event</a></p>';
+        MailApp.sendEmail({ to: email, subject: 'You have been added to ' + ev.name, htmlBody: wrap('Genius Event Planner', html), name: 'Genius Event Planner' });
+      }
+      told.push(email);
+    });
+    props.setProperty(key, JSON.stringify(told));
+  });
 }

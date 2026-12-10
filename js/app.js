@@ -84,6 +84,61 @@ async function run(fn, okMsg) {
   catch (e) { console.error(e); toast(e.code === 'permission-denied' ? 'You do not have permission to do that.' : 'That did not save. Check your connection and try again.'); }
 }
 
+/* ---------- small UI pieces ---------- */
+const info = (t) => `<button type="button" class="i" data-act="info" data-info="${esc(t)}" aria-label="More information">i</button>`;
+const CAT_ICONS = [[/food|cater|lunch|dinner|meal/i, '🍽️', '#ff9f0a'], [/drink|snack|bar|bever/i, '🥤', '#ff375f'], [/decor|flower|balloon/i, '🎈', '#bf5af2'],
+  [/helper|\bgis?\b|staff|volunteer/i, '🙋', '#30b0c7'], [/secur|safety/i, '🛡️', '#5e5ce6'], [/venue|hall|location/i, '📍', '#ff453a'], [/photo|video/i, '📸', '#64d2ff'],
+  [/music|entertain|dj|band/i, '🎶', '#ff2d55'], [/transport|bus|shuttle|travel/i, '🚐', '#34c759'], [/invit|rsvp|guest/i, '💌', '#ff6482'], [/gift|prize|award/i, '🎁', '#ffd60a']];
+function catIcon(name) { const h = CAT_ICONS.find(([re]) => re.test(name)); return `<span class="ico" style="--c:${h ? h[2] : '#f5b324'}" aria-hidden="true">${h ? h[1] : '✨'}</span>`; }
+const grad = (id) => 'g' + ([...String(id)].reduce((n, c) => n + c.charCodeAt(0), 0) % 5);
+function dateTile(s) {
+  if (!s) return '<span class="tile"><span class="tile-m">TBC</span><span class="tile-d">?</span></span>';
+  const d = toDate(s); return `<span class="tile"><span class="tile-m">${d.toLocaleDateString('en-ZA', { month: 'short' })}</span><span class="tile-d">${d.getDate()}</span></span>`;
+}
+const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const TAB_ICON = {
+  overview: svg('<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'),
+  mine: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),
+  timeline: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  activity: svg('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),
+  access: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><circle cx="17.500" cy="9" r="2.500"/><path d="M17 14.500c2.500 0 4.300 1.500 4.800 4"/>'),
+};
+const PARTY = ['#f5b324', '#ff375f', '#30d158', '#0a84ff', '#bf5af2', '#ff9f0a', '#ffffff'];
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function confetti(el, n = 24) {
+  if (calmMotion()) return;
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i'); p.className = 'cf'; p.style.cssText = `left:${x}px;top:${y}px;background:${PARTY[i % 6]}`;
+    document.body.append(p);
+    const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 100, ms = 700 + Math.random() * 400;
+    p.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 70}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
+    setTimeout(() => p.remove(), ms + 50);
+  }
+}
+function showWelcome() {
+  document.querySelector('.welcome')?.remove();
+  const first = (S.user.name || nm(me())).split(' ')[0], now = new Date();
+  const w = document.createElement('div'); w.className = 'welcome party'; w.setAttribute('role', 'status');
+  const balloons = [8, 22, 38, 60, 76, 90].map((x, i) => `<i class="w-b" style="left:${x}%;--c:${PARTY[i % 6]};--d:${(i * 0.17).toFixed(2)}s;--t:${(2.8 + (i % 3) * 0.5).toFixed(1)}s"></i>`).join('');
+  const bits = Array.from({ length: 26 }, (_, i) => `<i class="w-c" style="left:${(i * 37) % 100}%;--c:${PARTY[i % 7]};--d:${((i * 0.13) % 1.4).toFixed(2)}s;--t:${(2.2 + (i % 5) * 0.3).toFixed(1)}s"></i>`).join('');
+  w.innerHTML = `<div aria-hidden="true">${balloons}${bits}</div><div class="w-mid"><div class="w-cal" aria-hidden="true"><span>${now.toLocaleDateString('en-ZA', { month: 'short' })}</span><b>${now.getDate()}</b></div><div class="w-hi">Welcome, ${esc(first)}</div><div class="w-pop" aria-hidden="true">🎉</div></div>`;
+  document.body.append(w);
+  const close = () => { w.classList.add('out'); setTimeout(() => w.remove(), 380); };
+  w.addEventListener('click', close); setTimeout(close, calmMotion() ? 1200 : 2300);
+}
+function showInfo(el) {
+  const open = document.querySelector('.pop'), same = open && open._for === el; open?.remove(); if (same) return;
+  const p = document.createElement('div'); p.className = 'pop'; p.setAttribute('role', 'tooltip'); p.textContent = el.dataset.info; p._for = el;
+  (el.closest('dialog') || document.body).append(p);
+  if (p.showPopover) { p.setAttribute('popover', 'manual'); p.showPopover(); }
+  const r = el.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+  const left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12)); let top = r.bottom + 8, below = true;
+  if (top + h > innerHeight - 12) { top = r.top - h - 8; below = false; }
+  p.style.left = left + 'px'; p.style.top = top + 'px'; p.style.transformOrigin = `${r.left + r.width / 2 - left}px ${below ? 'top' : 'bottom'}`;
+}
+window.addEventListener('scroll', () => document.querySelector('.pop')?.remove(), { passive: true });
+
 /* ---------- permissions (mirrors firestore.rules) ---------- */
 const isAdmin = () => S.me?.role === 'admin';
 const canCreate = () => isAdmin() || S.me?.role === 'creator';
@@ -113,7 +168,7 @@ onAuthStateChanged(auth, async (u) => {
   S.authError = '';
   S.user = { email, name: u.displayName || '', photo: u.photoURL || '' };
   try { await ensureUserDoc(); } catch (e) { console.error(e); S.authError = 'Could not load your profile. Try again.'; await signOut(auth); return; }
-  startGlobal(); S.ready = true; onRoute();
+  startGlobal(); S.ready = true; onRoute(); showWelcome();
 });
 async function ensureUserDoc() {
   const ref = doc(db, 'users', me()); const base = { name: S.user.name, photo: S.user.photo, lastSeen: serverTimestamp() };
@@ -219,7 +274,8 @@ function paint() {
   if (act) { const el = document.getElementById(act); if (el) { el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); } }
 }
 function view() {
-  if (!S.ready) return '<div class="boot">Loading…</div>';
+  if (!S.ready) { document.body.classList.remove('party'); return '<div class="boot">Loading…</div>'; }
+  document.body.classList.toggle('party', !S.user);
   if (!S.user) return signInView();
   let body;
   if (S.route.page === 'people') body = peopleAdminView();
@@ -235,11 +291,11 @@ function view() {
   <main class="wrap">${body}</main>`;
 }
 function signInView() {
-  return `<div class="signin"><div class="card"><img src="assets/genius-logo.png" alt="Genius Premium Tuition">
-    <div><h1>Event Planner</h1><p class="muted" style="margin-top:6px">One place for the plan, who is doing what, and what still needs sign-off.</p></div>
+  return `<div class="signin"><div class="signin-card"><img src="assets/genius-logo.png" alt="Genius Premium Tuition">
+    <div class="signin-emoji" aria-hidden="true"><span>🎈</span><span>🎉</span><span>🥂</span></div>
+    <h1>Event Planner</h1>
     ${S.authError ? `<div class="err">${esc(S.authError)}</div>` : ''}
-    <button class="btn primary" data-act="signIn">Sign in with your Genius Google account</button>
-    <p class="small muted">Only @${DOMAIN} accounts can sign in.</p></div></div>`;
+    <button class="btn primary big" data-act="signIn">Sign in with your Genius Google account</button></div></div>`;
 }
 
 function listView() {
@@ -247,15 +303,16 @@ function listView() {
   const active = sorted.filter((e) => e.status !== 'archived'), archived = sorted.filter((e) => e.status === 'archived').reverse();
   const card = (e) => {
     const d = e.date ? daysTo(e.date) : null;
-    const when = d == null ? '' : d > 1 ? `in ${d} days` : d === 1 ? 'tomorrow' : d === 0 ? 'today' : `${-d} days ago`;
+    const when = d == null ? 'Date not set' : d > 1 ? `In ${d} days` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : `${-d} days ago`;
     const role = isAdmin() ? 'Owner' : ROLE_LABEL[e.roles?.[me()]] || 'Viewer';
-    return `<a class="card ev-card" href="#/e/${e.id}"><div class="ev-date">${esc(e.date ? fmtDate(e.date) + ' · ' + when : 'Date not set')}</div>
-      <h2>${esc(e.name)}</h2><div class="pills"><span class="pill">${esc(e.type || 'Event')}</span><span class="pill">${esc(e.city || '')}</span><span class="pill gold">${role}</span></div>
-      <div class="small muted">${Object.keys(e.cats || {}).length} things to organise · ${Object.keys(e.roles || {}).length} people</div></a>`;
+    const n = Object.keys(e.cats || {}).length, p = Object.keys(e.roles || {}).length;
+    return `<a class="ev-card ${grad(e.id)}" href="#/e/${e.id}"><div class="ev-card-t">${dateTile(e.date)}<span class="glass">${esc(when)}</span></div>
+      <div class="ev-card-b"><h2>${esc(e.name)}</h2><div class="ev-sub">${esc([e.type, e.city].filter(Boolean).join(' · '))}</div></div>
+      <div class="ev-card-f"><span class="glass">${role}</span><span class="glass">${n} team${n === 1 ? '' : 's'}</span><span class="glass">${p} ${p === 1 ? 'person' : 'people'}</span></div></a>`;
   };
-  return `<div class="row between"><h1>Events</h1>${canCreate() ? '<button class="btn primary" data-act="eventDialog">New event</button>' : ''}</div>
-    ${active.length ? `<div class="grid">${active.map(card).join('')}</div>` : `<div class="card"><p class="empty">${canCreate() ? 'No events are being planned. Start one with New event.' : 'You have not been added to an event yet. When an organiser adds you, it will show here.'}</p></div>`}
-    ${archived.length ? `<div><button class="btn ghost" data-act="toggleArchived">${S.showArchived ? 'Hide' : 'Show'} past events (${archived.length})</button></div>${S.showArchived ? `<div class="grid">${archived.map(card).join('')}</div>` : ''}` : ''}`;
+  return `<div class="row between"><h1 class="large">Events</h1>${canCreate() ? '<button class="btn primary" data-act="eventDialog">＋ New event</button>' : ''}</div>
+    ${active.length ? `<div class="grid ev-grid">${active.map(card).join('')}</div>` : `<div class="card empty-card"><div class="big-emoji" aria-hidden="true">🎉</div><p class="empty">No events yet ${info(canCreate() ? 'Start one with New event.' : 'When an organiser adds you to an event, it will show here.')}</p></div>`}
+    ${archived.length ? `<div><button class="btn tinted" data-act="toggleArchived">${S.showArchived ? 'Hide' : 'Show'} past events (${archived.length})</button></div>${S.showArchived ? `<div class="grid ev-grid past">${archived.map(card).join('')}</div>` : ''}` : ''}`;
 }
 
 /* ----- event page ----- */
@@ -268,17 +325,19 @@ const isOverdue = (t) => t.due && t.status !== 'done' && t.due < today();
 function eventHead() {
   const e = S.ev; const orgs = Object.entries(e.roles || {}).filter(([, r]) => r === 'organiser').map(([em]) => nm(em));
   const d = e.date ? daysTo(e.date) : null;
-  return `<div class="crumbs"><a href="#/">Events</a></div>
-  <div class="ev-head"><div class="row between"><h1>${esc(e.name)}</h1>
-    ${manages() ? `<div class="row"><button class="btn small" data-act="eventDialog" data-edit="1">Edit</button><button class="btn small" data-act="archive">${e.status === 'archived' ? 'Reopen' : 'Archive'}</button></div>` : ''}</div>
-    <div class="ev-meta"><span>${esc(fmtLong(e.date))}${d != null && d >= 0 ? ` (${d === 0 ? 'today' : d + ' days to go'})` : ''}</span><span>${esc(e.type || '')}</span><span>${esc([e.venue, e.city].filter(Boolean).join(', '))}</span>
-    <span>Main organiser: ${esc(orgs.join(', ') || 'not set')}</span>${e.status === 'archived' ? '<span class="pill">Archived</span>' : ''}</div></div>`;
+  const count = d == null ? '' : d > 1 ? `${d} days to go` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today 🎉' : 'Done and dusted';
+  return `<div class="hero ${grad(e.id)}"><div class="row between"><a class="back" href="#/">‹ Events</a>
+      ${manages() ? `<div class="row"><button class="glass tap" data-act="eventDialog" data-edit="1">Edit</button><button class="glass tap" data-act="archive">${e.status === 'archived' ? 'Reopen' : 'Archive'}</button></div>` : ''}</div>
+    <div class="hero-row">${dateTile(e.date)}<div class="grow"><h1>${esc(e.name)}</h1>
+      <div class="hero-meta">${esc([fmtLong(e.date), e.type].filter(Boolean).join(' · '))}</div>
+      <div class="hero-meta">${esc([e.venue, e.city].filter(Boolean).join(', '))}</div></div></div>
+    <div class="hero-f">${count ? `<span class="glass strong">${count}</span>` : ''}<span class="glass">Organiser: ${esc(orgs.join(', ') || 'not set')}</span>${e.status === 'archived' ? '<span class="glass">Archived</span>' : ''}</div></div>`;
 }
 function eventView() {
   const tabs = [['overview', 'Overview'], ['mine', 'My tasks'], ['timeline', 'Timeline'], ['activity', 'Activity']];
-  if (manages()) tabs.push(['access', 'People and access']);
+  if (manages()) tabs.push(['access', 'People']);
   const body = { overview: overviewTab, mine: mineTab, timeline: timelineTab, activity: activityTab, access: accessTab }[S.tab] || overviewTab;
-  return `${eventHead()}<nav class="tabs">${tabs.map(([k, l]) => `<a href="#" data-act="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>${body()}`;
+  return `${eventHead()}<nav class="seg" aria-label="Sections">${tabs.map(([k, l]) => `<a href="#" data-act="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${TAB_ICON[k]}<span>${l}</span></a>`).join('')}</nav>${body()}`;
 }
 function attentionCards() {
   const out = [];
@@ -291,12 +350,12 @@ function attentionCards() {
         <div class="row"><button class="btn good" data-act="approve" data-cat="${c.id}">Approve</button><button class="btn" data-act="requestChanges" data-cat="${c.id}">Ask for changes</button></div></div>`);
     }
     if (c.lead === me() && st.doc.leadAck?.email !== me())
-      out.push(`<div class="card attention"><h3>You are leading ${esc(c.name)}</h3><p class="muted small">Confirm so the organiser knows you have it.</p><div><button class="btn primary" data-act="ackLead" data-cat="${c.id}">Yes, I have this</button></div></div>`);
+      out.push(`<div class="card attention"><h3>You are leading ${esc(c.name)} ${info('Confirm so the organiser knows you have it.')}</h3><div><button class="btn primary" data-act="ackLead" data-cat="${c.id}">Yes, I have this</button></div></div>`);
     if (c.lead === me() && st.doc.approval?.status === 'changes')
       out.push(`<div class="card attention"><div class="row between"><h3>${esc(c.name)}: changes requested</h3><a class="small" href="#/e/${S.evId}/c/${c.id}">Open</a></div><p class="pre">${esc(st.doc.approval.note || '')}</p></div>`);
   }
   const mineNew = allTasks().filter((t) => t.owner === me() && !t.ack && t.status !== 'done');
-  if (mineNew.length) out.push(`<div class="card attention"><h3>New tasks for you</h3><p class="muted small">Confirm each one so the organiser knows it is clear.</p><ul class="list">${mineNew.map((t) => taskRow(t, true)).join('')}</ul></div>`);
+  if (mineNew.length) out.push(`<div class="card attention"><h3>New tasks for you ${info('Confirm each one so the organiser knows it is clear.')}</h3><ul class="list">${mineNew.map((t) => taskRow(t, true)).join('')}</ul></div>`);
   return out.join('');
 }
 function overviewTab() {
@@ -304,7 +363,7 @@ function overviewTab() {
   const theme = seesSection('theme')
     ? `<div class="card"><div class="row between"><span class="label">Theme</span>${manages() ? '<button class="btn small ghost" data-act="themeDialog">Edit</button>' : ''}</div>
        <p class="pre">${S.secure.theme?.text ? esc(S.secure.theme.text) : '<span class="muted">No theme has been set yet.</span>'}</p>${visLine(e.sections?.theme)}</div>`
-    : `<div class="card locked"><span class="label">Theme</span><p>Restricted. You have not been given access to the theme.</p></div>`;
+    : `<div class="card locked"><span class="label">Theme</span><div class="row"><span class="pill">🔒 Restricted</span>${info('You have not been given access to the theme.')}</div></div>`;
   let budget;
   if (seesSection('budget')) {
     let lo = 0, hi = 0, act = 0, any = false;
@@ -314,12 +373,12 @@ function overviewTab() {
       <div class="kv"><span>Overall budget</span><b class="num">${range(ob.min, ob.max)}</b></div>
       <div class="kv"><span>Allocated across teams</span><b class="num">${any ? range(lo, hi) : 'Nothing yet'}</b></div>
       <div class="kv"><span>Spent so far</span><b class="num">${money(act) || 'R0'}</b></div>${ob.notes ? `<p class="small muted pre">${esc(ob.notes)}</p>` : ''}${visLine(e.sections?.budget)}</div>`;
-  } else budget = `<div class="card locked"><span class="label">Budget</span><p>Restricted. You have not been given access to the budget.</p></div>`;
+  } else budget = `<div class="card locked"><span class="label">Budget</span><div class="row"><span class="pill">🔒 Restricted</span>${info('You have not been given access to the budget.')}</div></div>`;
   const cats = catsSorted();
   return `${attentionCards()}
-    ${over.length && manages() ? `<div class="card" style="border-left:4px solid var(--bad)"><h3>${over.length} overdue</h3><ul class="list">${over.map((t) => taskRow(t, true)).join('')}</ul></div>` : ''}
+    ${over.length && manages() ? `<div class="card alert"><h3>${over.length} overdue</h3><ul class="list">${over.map((t) => taskRow(t, true)).join('')}</ul></div>` : ''}
     <div class="grid two">${theme}${budget}</div>
-    <div class="row between"><h2>What we are organising</h2>${manages() ? '<button class="btn primary" data-act="catDialog">Add something to organise</button>' : ''}</div>
+    <div class="row between"><h2>Teams</h2>${manages() ? '<button class="btn primary" data-act="catDialog">＋ Add</button>' : ''}</div>
     ${cats.length ? `<div class="grid">${cats.map(catCard).join('')}</div>` : '<div class="card"><p class="empty">Nothing has been added yet.</p></div>'}`;
 }
 function visLine(p) {
@@ -332,29 +391,30 @@ function waPill(wa) {
   return wa.created ? '<span class="pill good">WhatsApp group created</span>' : '<span class="pill warn">WhatsApp group not created yet</span>';
 }
 function catCard(c) {
-  if (!seesCat(c.id)) return `<div class="card locked"><h3>${esc(c.name)}</h3><p class="small">Restricted. You have not been given access to this team's plan.</p><div class="small">Lead: ${esc(nm(c.lead))}</div></div>`;
+  if (!seesCat(c.id)) return `<div class="card locked"><div class="row">${catIcon(c.name)}<h3 class="grow">${esc(c.name)}</h3><span class="pill">🔒 Restricted</span>${info('You have not been given access to this team\'s plan. Ask the main organiser if you need it.')}</div><div class="small muted">Lead: ${esc(nm(c.lead))}</div></div>`;
   const st = S.cats[c.id] || { doc: {}, tasks: [], comments: [] };
   const done = st.tasks.filter((t) => t.status === 'done').length, total = st.tasks.length, over = st.tasks.filter(isOverdue).length;
   const next = st.tasks.filter((t) => t.status !== 'done' && t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
   const ap = st.doc.approvalMode === 'review' ? APPROVAL[st.doc.approval?.status || 'draft'] : null;
   const acked = c.lead && st.doc.leadAck?.email === c.lead;
-  return `<a class="card cat-card" href="#/e/${S.evId}/c/${c.id}"><div class="row between"><h3>${esc(c.name)}</h3>${over ? `<span class="pill bad">${over} overdue</span>` : total && done === total ? '<span class="pill good">Done</span>' : ''}</div>
-    <div class="small">Lead: <b>${esc(nm(c.lead))}</b> ${c.lead ? (acked ? '<span class="pill good">Confirmed</span>' : '<span class="pill warn">Not confirmed yet</span>') : ''}</div>
-    <div><div class="bar-track"><div class="bar-fill" style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div><div class="small muted" style="margin-top:4px">${total ? `${done} of ${total} tasks done` : 'No tasks yet'}${next ? ` · next due ${esc(fmtDate(next.due))}` : ''}</div></div>
+  return `<a class="card cat-card" href="#/e/${S.evId}/c/${c.id}"><div class="row">${catIcon(c.name)}<div class="grow"><h3>${esc(c.name)}</h3>
+      <div class="small muted">${esc(nm(c.lead))} ${c.lead ? (acked ? '<span class="dot good" title="Confirmed"></span>' : '<span class="dot warn" title="Not confirmed yet"></span>') : ''}</div></div>
+      ${over ? `<span class="pill bad">${over} overdue</span>` : total && done === total ? '<span class="pill good">Done</span>' : ''}<span class="chev" aria-hidden="true">›</span></div>
+    <div><div class="bar-track"><div class="bar-fill" style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div><div class="small muted" style="margin-top:6px">${total ? `${done} of ${total} done` : 'No tasks yet'}${next ? ` · next ${esc(fmtDate(next.due))}` : ''}</div></div>
     ${st.budget ? `<div class="kv"><span>Budget</span><b class="num">${range(st.budget.min, st.budget.max)}${st.budget.actual ? ` · spent ${money(st.budget.actual)}` : ''}</b></div>` : ''}
-    <div class="pills">${ap ? `<span class="pill ${ap[1]}">${ap[0]}</span>` : '<span class="pill">No sign-off needed</span>'}${waPill(st.doc.wa)}${st.comments.length ? `<span class="pill">${st.comments.length} comment${st.comments.length === 1 ? "" : "s"}</span>` : ''}</div></a>`;
+    <div class="pills">${ap ? `<span class="pill ${ap[1]}">${ap[0]}</span>` : ''}${st.doc.wa?.needed ? waPill(st.doc.wa) : ''}${st.comments.length ? `<span class="pill">💬 ${st.comments.length}</span>` : ''}</div></a>`;
 }
 function taskRow(t, showCat) {
-  const mineT = t.owner === me(), canEdit = leads(t.catId) || mineT, over = isOverdue(t);
-  return `<li class="task ${t.status === 'done' ? 'done' : ''} ${over ? 'overdue' : ''}">
-    <select class="status s-${t.status}" id="st-${t.id}" aria-label="Status of ${esc(t.title)}" data-change="taskStatus" data-cat="${t.catId}" data-id="${t.id}" ${canEdit ? '' : 'disabled'}>
-      ${[['todo', 'To do'], ['doing', 'Busy'], ['done', 'Done']].map(([v, l]) => `<option value="${v}" ${t.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  const mineT = t.owner === me(), canEdit = leads(t.catId) || mineT, over = isOverdue(t), done = t.status === 'done';
+  return `<li class="task ${done ? 'done' : ''} ${over ? 'overdue' : ''}">
+    <button class="chk s-${t.status}" id="st-${t.id}" aria-label="${done ? 'Mark not done' : 'Mark done'}: ${esc(t.title)}" data-act="taskToggle" data-cat="${t.catId}" data-id="${t.id}" ${canEdit ? '' : 'disabled'}></button>
     <div class="grow"><div class="t-title">${esc(t.title)}</div>
       <div class="t-meta">${showCat ? `<a href="#/e/${S.evId}/c/${t.catId}">${esc(t.catName)}</a>` : ''}<span>${esc(nm(t.owner))}</span>
-        ${t.due ? `<span class="${over ? 'pill bad' : ''}">${over ? 'Overdue: ' : 'Due '}${esc(fmtDate(t.due))}</span>` : '<span>No due date</span>'}
-        ${t.owner && t.status !== 'done' ? (t.ack ? '<span class="pill good">Confirmed</span>' : '<span class="pill warn">Not confirmed yet</span>') : ''}</div>
+        ${t.due ? `<span class="${over ? 'pill bad' : ''}">${over ? 'Overdue · ' : ''}${esc(fmtDate(t.due))}</span>` : ''}
+        ${!done && canEdit ? `<button class="pill tap ${t.status === 'doing' ? 'gold' : ''}" data-act="taskBusy" data-cat="${t.catId}" data-id="${t.id}">${t.status === 'doing' ? 'In progress' : 'Start'}</button>` : (t.status === 'doing' ? '<span class="pill gold">In progress</span>' : '')}
+        ${t.owner && !done ? (t.ack ? '<span class="pill good">Confirmed</span>' : '<span class="pill warn">Not confirmed</span>') : ''}</div>
       ${t.notes ? `<div class="small muted pre">${esc(t.notes)}</div>` : ''}</div>
-    ${mineT && !t.ack && t.status !== 'done' ? `<button class="btn small primary" data-act="ackTask" data-cat="${t.catId}" data-id="${t.id}">I have this</button>` : ''}
+    ${mineT && !t.ack && !done ? `<button class="btn small primary" data-act="ackTask" data-cat="${t.catId}" data-id="${t.id}">I have this</button>` : ''}
     ${leads(t.catId) ? `<button class="btn small ghost" data-act="taskDialog" data-cat="${t.catId}" data-id="${t.id}">Edit</button>` : ''}</li>`;
 }
 function mineTab() {
@@ -390,16 +450,16 @@ function accessTab() {
   const e = S.ev, rows = Object.entries(e.roles || {}).sort((a, b) => (ROLE_RANK[b[1]] - ROLE_RANK[a[1]]) || nm(a[0]).localeCompare(nm(b[0])));
   const pol = (label, kind, key, p) => `<tr><td><b>${esc(label)}</b></td><td>${esc(TIERS.find((t) => t.n === p.minTier)?.label || '')}</td><td>${p.allow?.length ? esc(p.allow.map(nm).join(', ')) : '<span class="faint">Nobody extra</span>'}</td>
     <td><button class="btn small" data-act="policyDialog" data-kind="${kind}" data-key="${key}">Change</button></td></tr>`;
-  return `<div class="card"><div class="row between"><h2>People on this event</h2><button class="btn primary" data-act="personDialog">Add a person</button></div>
+  return `<div class="card"><div class="row between"><h2>People on this event ${info('Owners can always see everything and are not listed here. Anyone you add gets an email telling them.')}</h2><button class="btn primary" data-act="personDialog">Add a person</button></div>
     <div class="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th></th></tr></thead><tbody>
     ${rows.map(([em, r]) => `<tr><td><b>${esc(nm(em))}</b><div class="small faint">${esc(em)}${S.users[em] ? '' : ' · has not signed in yet'}</div></td>
       <td><select class="field" id="role-${esc(em)}" aria-label="Role for ${esc(nm(em))}" data-change="setRole" data-email="${esc(em)}">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}" ${r === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
       <td><button class="btn small ghost danger" data-act="removePerson" data-email="${esc(em)}">Remove</button></td></tr>`).join('')}
-    </tbody></table></div><p class="small muted">Owners can always see everything and are not listed here.</p></div>
-  <div class="card"><h2>Update emails</h2><p class="small muted">Emails go out at 07:00 and cover everything since the previous one: what was completed, what is overdue, what is waiting for approval, and new comments.</p>
+    </tbody></table></div></div>
+  <div class="card"><h2>Update emails ${info('Emails go out at 07:00 and cover everything since the previous one: what was completed, what is overdue, what is waiting for approval, and new comments.')}</h2>
     <div class="table-wrap"><table><thead><tr><th>Who</th><th>What they get</th><th>How often</th></tr></thead><tbody>
     ${Object.entries(AUDIENCE).map(([k, [who, what]]) => `<tr><td><b>${who}</b></td><td>${what}</td><td><select class="field" id="dg-${k}" aria-label="How often for ${who}" data-change="setDigest" data-aud="${k}">${Object.entries(FREQ).map(([v, l]) => `<option value="${v}" ${(e.digest?.[k] || 'daily') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>
-  <div class="card"><h2>Who can see what</h2><p class="small muted">Pick the lowest level that can see each part, then add individual people as exceptions. A team's own lead and members can always see their team. Everyone else sees that it exists but is marked restricted.</p>
+  <div class="card"><h2>Who can see what ${info('Pick the lowest level that can see each part, then add individual people as exceptions. A team\'s own lead and members can always see their team. Everyone else sees that it exists but is marked restricted.')}</h2>
     <div class="table-wrap"><table><thead><tr><th>Part</th><th>Visible to</th><th>Also allowed</th><th></th></tr></thead><tbody>
     ${pol('Theme', 'section', 'theme', e.sections.theme)}${pol('Budget', 'section', 'budget', e.sections.budget)}
     ${catsSorted().map((c) => pol(c.name, 'cat', c.id, c)).join('')}</tbody></table></div></div>`;
@@ -408,9 +468,9 @@ function accessTab() {
 /* ----- category page ----- */
 function catView(catId) {
   const c = S.ev.cats?.[catId];
-  const crumbs = `<div class="crumbs"><a href="#/">Events</a> / <a href="#/e/${S.evId}">${esc(S.ev.name)}</a></div>`;
+  const crumbs = `<a class="back dark" href="#/e/${S.evId}">‹ ${esc(S.ev.name)}</a>`;
   if (!c) return `${crumbs}<div class="card"><p>This team no longer exists.</p></div>`;
-  if (!seesCat(catId)) return `${crumbs}<div class="card locked"><h2>${esc(c.name)}</h2><p>Restricted. You have not been given access to this team's plan. Ask the main organiser if you need it.</p></div>`;
+  if (!seesCat(catId)) return `${crumbs}<div class="card locked"><div class="row">${catIcon(c.name)}<h2 class="grow">${esc(c.name)}</h2><span class="pill">🔒 Restricted</span>${info('You have not been given access to this team\'s plan. Ask the main organiser if you need it.')}</div></div>`;
   const st = S.cats[catId] || { doc: {}, tasks: [], items: [], comments: [], activity: [] };
   const d = st.doc, L = leads(catId), M = manages(), acked = c.lead && d.leadAck?.email === c.lead;
   const tasks = st.tasks.map((t) => ({ ...t, catId, catName: c.name }));
@@ -419,30 +479,30 @@ function catView(catId) {
   const total = live.reduce((s, i) => s + (Number(i.cost) || 0), 0);
   const wa = d.wa || {};
   return `${crumbs}
-  <div class="ev-head"><div class="row between"><h1>${esc(c.name)}</h1>${M ? `<div class="row"><button class="btn small" data-act="catDialog" data-cat="${catId}">Edit</button><button class="btn small danger" data-act="removeCat" data-cat="${catId}">Remove</button></div>` : ''}</div>
+  <div class="ev-head"><div class="row between"><div class="row">${catIcon(c.name)}<h1 class="large">${esc(c.name)}</h1></div>${M ? `<div class="row"><button class="btn small" data-act="catDialog" data-cat="${catId}">Edit</button><button class="btn small danger" data-act="removeCat" data-cat="${catId}">Remove</button></div>` : ''}</div>
     <div class="ev-meta"><span>Lead: <b>${esc(nm(c.lead))}</b> ${c.lead ? (acked ? '<span class="pill good">Confirmed</span>' : '<span class="pill warn">Not confirmed yet</span>') : ''}</span>
       ${c.team?.length ? `<span>Team: ${esc(c.team.map(nm).join(', '))}</span>` : ''}${d.due ? `<span>Finish by ${esc(fmtDate(d.due))}</span>` : ''}</div>
     ${c.lead === me() && !acked ? `<div><button class="btn primary" data-act="ackLead" data-cat="${catId}">Yes, I have this</button></div>` : ''}
     ${d.brief ? `<div class="card"><span class="label">What is needed</span><p class="pre">${esc(d.brief)}</p></div>` : ''}</div>
   <div class="grid two">
     <div class="card"><span class="label">Budget</span>${st.budget ? `<div class="kv"><span>Allowed</span><b class="num">${range(st.budget.min, st.budget.max)}</b></div>
-      <div class="kv"><span>Spent so far</span><b class="num">${money(st.budget.actual || 0)}</b></div>${L ? `<div><button class="btn small" data-act="spendDialog" data-cat="${catId}">Update spend</button></div>` : ''}` : '<p class="muted small">Restricted. You have not been given access to budgets.</p>'}</div>
+      <div class="kv"><span>Spent so far</span><b class="num">${money(st.budget.actual || 0)}</b></div>${L ? `<div><button class="btn small" data-act="spendDialog" data-cat="${catId}">Update spend</button></div>` : ''}` : `<div class="row"><span class="pill">🔒 Restricted</span>${info('You have not been given access to budgets.')}</div>`}</div>
     <div class="card"><span class="label">WhatsApp group</span><div class="pills">${waPill(wa)}</div>
       ${wa.link ? `<a class="small" href="${esc(wa.link)}" target="_blank" rel="noopener">Open the group link</a>` : ''}${L ? `<div><button class="btn small" data-act="waDialog" data-cat="${catId}">Update</button></div>` : ''}</div>
   </div>
   <div class="card"><div class="row between"><h2>Tasks and deadlines</h2>${L ? `<button class="btn primary small" data-act="taskDialog" data-cat="${catId}">Add task</button>` : ''}</div>
     ${tasks.length ? `<ul class="list">${tasks.map((t) => taskRow(t)).join('')}</ul>` : '<p class="empty">No tasks yet.</p>'}</div>
-  <div class="card"><div class="row between"><h2>${review ? 'List for approval' : 'Plan'}</h2>${review ? `<span class="pill ${ap[1]}">${ap[0]}</span>` : '<span class="pill">No sign-off needed if it is within budget</span>'}</div>
+  <div class="card"><div class="row between"><h2>${review ? 'List for approval' : 'Plan'}</h2>${review ? `<span class="pill ${ap[1]}">${ap[0]}</span>` : '<span class="pill">No sign-off needed</span>'}</div>
     ${review && aps === 'changes' && d.approval.note ? `<div class="err"><b>${esc(nm(d.approval.by))} asked for changes:</b> <span class="pre">${esc(d.approval.note)}</span></div>` : ''}
     ${review && aps === 'approved' ? `<p class="small muted">Approved by ${esc(nm(d.approval.by))}, ${esc(fmtWhen(d.approval.at))}.${d.approval.note ? ' ' + esc(d.approval.note) : ''}</p>` : ''}
     ${st.items.length ? `<ul class="list">${st.items.map((i) => `<li class="item ${i.state === 'removed' ? 'removed' : ''}"><div class="grow"><div class="t-title">${esc(i.name)}</div>${i.detail ? `<div class="t-meta pre">${esc(i.detail)}</div>` : ''}</div>
       <span class="num small">${st.budget ? money(i.cost) : ''}</span>${L ? `<button class="btn small ghost" data-act="toggleItem" data-cat="${catId}" data-id="${i.id}">${i.state === 'removed' ? 'Put back' : 'Remove'}</button>` : ''}</li>`).join('')}</ul>
-      ${st.budget && total ? `<div class="kv"><span>Estimated total</span><b class="num">${money(total)}</b></div>` : ''}` : `<p class="empty">${review ? 'Add what you plan to get, then send it for approval.' : 'Nothing listed yet.'}</p>`}
+      ${st.budget && total ? `<div class="kv"><span>Estimated total</span><b class="num">${money(total)}</b></div>` : ''}` : `<p class="empty">Nothing listed yet ${review ? info('Add what you plan to get, then send it for approval.') : ''}</p>`}
     <div class="row">${L ? `<button class="btn small" data-act="itemDialog" data-cat="${catId}">Add to list</button>` : ''}
       ${review && L && ['draft', 'changes'].includes(aps) && live.length ? `<button class="btn primary small" data-act="submitApproval" data-cat="${catId}">Send for approval</button>` : ''}
       ${review && M && aps === 'pending' ? `<button class="btn good small" data-act="approve" data-cat="${catId}">Approve</button><button class="btn small" data-act="requestChanges" data-cat="${catId}">Ask for changes</button>` : ''}</div></div>
-  <div class="card"><h2>Questions and comments</h2>
-    ${st.comments.length ? `<div class="f" style="gap:8px">${st.comments.map((m) => `<div class="comment"><div class="row between"><span class="by">${esc(nm(m.by))} · ${esc(fmtWhen(m.at))}</span>${m.by === me() || M ? `<button class="btn ghost small" data-act="delComment" data-cat="${catId}" data-id="${m.id}">Delete</button>` : ''}</div><div class="pre">${esc(m.text)}</div></div>`).join('')}</div>` : '<p class="empty">Ask here instead of in a separate chat, so everyone on this team sees the answer.</p>'}
+  <div class="card"><h2>Questions and comments ${info('Ask here instead of in a separate chat, so everyone on this team sees the answer.')}</h2>
+    ${st.comments.length ? `<div class="f" style="gap:8px">${st.comments.map((m) => `<div class="comment"><div class="row between"><span class="by">${esc(nm(m.by))} · ${esc(fmtWhen(m.at))}</span>${m.by === me() || M ? `<button class="btn ghost small" data-act="delComment" data-cat="${catId}" data-id="${m.id}">Delete</button>` : ''}</div><div class="pre">${esc(m.text)}</div></div>`).join('')}</div>` : '<p class="empty">No comments yet.</p>'}
     <form class="compose" data-form="comment" data-cat="${catId}"><input type="text" id="cm-${catId}" data-keep name="text" placeholder="Write a comment or question" aria-label="Comment" autocomplete="off"><button class="btn primary">Post</button></form></div>
   <div class="card"><h2>Activity</h2>${feedHtml(st.activity)}</div>`;
 }
@@ -451,16 +511,15 @@ function peopleAdminView() {
   if (!isAdmin()) return '<div class="card"><p>Only owners can manage people.</p></div>';
   const rows = Object.entries(S.users).sort((a, b) => nm(a[0]).localeCompare(nm(b[0])));
   const roles = { admin: 'Owner: sees and approves everything', creator: 'Can create events', member: 'Member' };
-  return `<div class="crumbs"><a href="#/">Events</a></div><div class="row between"><h1>People</h1><button class="btn primary" data-act="userDialog">Add a person</button></div>
+  return `<a class="back dark" href="#/">‹ Events</a><div class="row between"><h1 class="large">People ${info(`Anyone with a @${DOMAIN} account can sign in, but they only see events they have been added to.`)}</h1><button class="btn primary" data-act="userDialog">Add a person</button></div>
   <div class="card"><div class="table-wrap"><table><thead><tr><th>Person</th><th>Access</th></tr></thead><tbody>${rows.map(([em, u]) => `<tr><td><b>${esc(nm(em))}</b><div class="small faint">${esc(em)}${u.lastSeen ? '' : ' · has not signed in yet'}</div></td>
-    <td><select class="field" id="ur-${esc(em)}" aria-label="Access for ${esc(nm(em))}" data-change="setUserRole" data-email="${esc(em)}" ${em === me() ? 'disabled' : ''}>${Object.entries(roles).map(([k, l]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
-  <p class="small muted">Anyone with a @${DOMAIN} account can sign in, but they only see events they have been added to.</p></div>`;
+    <td><select class="field" id="ur-${esc(em)}" aria-label="Access for ${esc(nm(em))}" data-change="setUserRole" data-email="${esc(em)}" ${em === me() ? 'disabled' : ''}>${Object.entries(roles).map(([k, l]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`;
 }
 
 /* ---------- dialogs ---------- */
 function dialog(title, body, onSubmit, okLabel = 'Save') {
   const d = document.createElement('dialog');
-  d.innerHTML = `<form method="dialog"><div class="dlg-h"><h2>${esc(title)}</h2></div><div class="dlg-b">${body}</div>
+  d.innerHTML = `<form method="dialog"><div class="grab" aria-hidden="true"></div><div class="dlg-h"><h2>${esc(title)}</h2></div><div class="dlg-b">${body}</div>
     <div class="dlg-f"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" value="ok">${esc(okLabel)}</button></div></form>`;
   $('#dialogs').append(d);
   const shut = () => { if (d.open) d.close(); d.remove(); };
@@ -479,13 +538,13 @@ function dialog(title, body, onSubmit, okLabel = 'Save') {
   d.showModal();
   return d;
 }
-const fld = (label, name, value = '', o = {}) => `<div class="f"><label for="f-${name}">${label}</label>
+const fld = (label, name, value = '', o = {}) => `<div class="f"><div class="lbl-row"><label for="f-${name}">${label}</label>${o.hint ? info(o.hint) : ''}</div>
   ${o.area ? `<textarea id="f-${name}" name="${name}" ${o.req ? 'required' : ''}>${esc(value)}</textarea>` : `<input type="${o.type || 'text'}" id="f-${name}" name="${name}" value="${esc(value ?? '')}" ${o.req ? 'required' : ''} ${o.list ? `list="${o.list}"` : ''} ${o.type === 'number' ? 'min="0" step="any" inputmode="decimal"' : ''} autocomplete="off">`}
-  ${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</div>`;
+  </div>`;
 const chipHtml = (em) => `<span class="chip" data-email="${esc(em)}">${esc(nm(em))}<button type="button" data-act="chipRemove" aria-label="Remove ${esc(nm(em))}">×</button></span>`;
-const picker = (label, name, values = [], o = {}) => `<div class="f"><label for="pk-${name}">${label}</label>
+const picker = (label, name, values = [], o = {}) => `<div class="f"><div class="lbl-row"><label for="pk-${name}">${label}</label>${o.hint ? info(o.hint) : ''}</div>
   <div class="picker" data-picker="${name}" ${o.single ? 'data-single' : ''}>${values.filter(Boolean).map(chipHtml).join('')}<input id="pk-${name}" list="people-list" placeholder="Type a name or email, then Enter" autocomplete="off"></div>
-  ${o.hint ? `<span class="hint">${o.hint}</span>` : ''}</div>`;
+  </div>`;
 function pickerAdd(p) {
   const input = $('input', p); const raw = input.value; if (!raw.trim()) return;
   const em = normEmail(raw);
@@ -496,7 +555,7 @@ function pickerAdd(p) {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest?.('.picker')) { e.preventDefault(); pickerAdd(e.target.closest('.picker')); } });
 document.addEventListener('change', (e) => { const p = e.target.closest?.('.picker'); if (p && S.users[e.target.value.trim().toLowerCase()]) pickerAdd(p); });
-const tierSelect = (v) => `<div class="f"><label for="f-minTier">Who can see this</label><select class="field" id="f-minTier" name="minTier">${TIERS.map((t) => `<option value="${t.n}" ${Number(v) === t.n ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>`;
+const tierSelect = (v, tip) => `<div class="f"><div class="lbl-row"><label for="f-minTier">Who can see this</label>${tip ? info(tip) : ''}</div><select class="field" id="f-minTier" name="minTier">${TIERS.map((t) => `<option value="${t.n}" ${Number(v) === t.n ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>`;
 const check = (label, name, on) => `<label class="check"><input type="checkbox" name="${name}" id="f-${name}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
 function bump(roles, email, role) { if (email && (ROLE_RANK[roles[email]] || 0) < ROLE_RANK[role]) roles[email] = role; return roles; }
 
@@ -516,7 +575,7 @@ A.eventDialog = (el) => {
     <datalist id="dl-types">${EVENT_TYPES.map((t) => `<option value="${t}">`).join('')}</datalist><datalist id="dl-cities">${CITIES.map((t) => `<option value="${t}">`).join('')}</datalist>
     <div class="f2">${fld('Date', 'date', e?.date, { type: 'date' })}${fld('Venue', 'venue', e?.venue)}</div>
     ${picker('Main organiser', 'orgs', orgs, { hint: 'They can edit everything on this event and decide who sees what.' })}
-    ${e ? '' : `<div class="f"><span class="lbl">What needs organising</span><div class="checks">${S.library.map((l) => check(esc(l.name), 'lib-' + l.id, false)).join('')}</div><span class="hint">You can add more, and set leads and budgets, once the event exists.</span></div>`}`,
+    ${e ? '' : `<div class="f"><div class="lbl-row"><span class="lbl">What needs organising</span>${info('You can add more, and set leads and budgets, once the event exists.')}</div><div class="checks">${S.library.map((l) => check(esc(l.name), 'lib-' + l.id, false)).join('')}</div></div>`}`,
   async (f, pick) => {
     const base = { name: f.name.trim(), type: f.type.trim(), city: f.city.trim(), date: f.date || null, venue: f.venue.trim() };
     const orgsNew = pick('orgs');
@@ -543,13 +602,12 @@ A.eventDialog = (el) => {
   }, e ? 'Save' : 'Create event');
 };
 A.archive = () => run(async () => { const to = S.ev.status === 'archived' ? 'active' : 'archived'; await updateDoc(evRef(), { status: to }); log(null, to === 'archived' ? 'archived the event' : 'reopened the event'); });
-A.themeDialog = () => dialog('Theme', `${fld('Theme', 'text', S.secure.theme?.text, { area: 1 })}${tierSelect(S.ev.sections.theme.minTier)}
-  <p class="small muted">Add individual exceptions under People and access.</p>`, async (f) => {
+A.themeDialog = () => dialog('Theme', `${fld('Theme', 'text', S.secure.theme?.text, { area: 1 })}${tierSelect(S.ev.sections.theme.minTier, 'Add individual exceptions under the People tab.')}`, async (f) => {
   const b = writeBatch(db); b.set(doc(db, 'events', S.evId, 'secure', 'theme'), { text: f.text.trim(), by: me(), at: serverTimestamp() });
   b.update(evRef(), { 'sections.theme.minTier': Number(f.minTier) }); await b.commit(); log(null, 'updated the theme');
 });
 A.budgetDialog = () => { const ob = S.secure.budget || {}; dialog('Overall budget', `<div class="f2">${fld('From (R)', 'min', ob.min, { type: 'number' })}${fld('Up to (R)', 'max', ob.max, { type: 'number' })}</div>
-  ${fld('Notes', 'notes', ob.notes, { area: 1 })}${tierSelect(S.ev.sections.budget.minTier)}<p class="small muted">Team leads always see their own team's budget.</p>`, async (f) => {
+  ${fld('Notes', 'notes', ob.notes, { area: 1 })}${tierSelect(S.ev.sections.budget.minTier, 'Team leads always see their own team\'s budget.')}`, async (f) => {
   const b = writeBatch(db); b.set(doc(db, 'events', S.evId, 'secure', 'budget'), { min: numOrNull(f.min), max: numOrNull(f.max), notes: f.notes.trim() });
   b.update(evRef(), { 'sections.budget.minTier': Number(f.minTier) }); await b.commit(); log(null, 'updated the overall budget');
 }); };
@@ -674,16 +732,25 @@ A.userDialog = () => dialog('Add a person', `${picker('Who', 'who', [])}<div cla
 }, 'Add');
 
 const C = {}; // change actions
-C.taskStatus = (el) => run(async () => { const catId = el.dataset.cat, t = S.cats[catId].tasks.find((x) => x.id === el.dataset.id), v = el.value;
-  await updateDoc(catRef(catId, 'tasks', t.id), { status: v, doneAt: v === 'done' ? serverTimestamp() : null, doneBy: v === 'done' ? me() : null });
-  log(catId, v === 'done' ? `completed "${t.title}"` : v === 'doing' ? `started "${t.title}"` : `moved "${t.title}" back to to do`); });
+async function setTask(catId, id, v) {
+  const t = S.cats[catId].tasks.find((x) => x.id === id);
+  await updateDoc(catRef(catId, 'tasks', id), { status: v, doneAt: v === 'done' ? serverTimestamp() : null, doneBy: v === 'done' ? me() : null });
+  log(catId, v === 'done' ? `completed "${t.title}"` : v === 'doing' ? `started "${t.title}"` : `moved "${t.title}" back to to do`);
+}
+A.taskToggle = (el) => { const t = S.cats[el.dataset.cat].tasks.find((x) => x.id === el.dataset.id), v = t.status === 'done' ? 'todo' : 'done';
+  if (v === 'done') { el.className = 'chk s-done'; confetti(el, 16); }
+  run(() => setTask(el.dataset.cat, el.dataset.id, v)); };
+A.taskBusy = (el) => { const t = S.cats[el.dataset.cat].tasks.find((x) => x.id === el.dataset.id);
+  run(() => setTask(el.dataset.cat, el.dataset.id, t.status === 'doing' ? 'todo' : 'doing')); };
+A.info = (el) => showInfo(el);
 C.setRole = (el) => run(async () => { const roles = { ...S.ev.roles, [el.dataset.email]: el.value };
   if (el.dataset.email === me() && !isAdmin() && el.value !== 'organiser') { toast('You cannot lower your own role.'); render(); return; }
   await updateDoc(evRef(), { roles }); log(null, `made ${nm(el.dataset.email)} a ${ROLE_LABEL[el.value].toLowerCase()}`); });
 C.setDigest = (el) => run(async () => { await updateDoc(evRef(), { ['digest.' + el.dataset.aud]: el.value }); log(null, `set update emails for ${AUDIENCE[el.dataset.aud][0].toLowerCase()} to ${FREQ[el.value].toLowerCase()}`); }, 'Saved.');
 C.setUserRole = (el) => run(() => updateDoc(doc(db, 'users', el.dataset.email), { role: el.value }), 'Saved.');
 
-document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el) return; if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault(); A[el.dataset.act]?.(el, e); });
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.dataset.act !== 'info') document.querySelector('.pop')?.remove(); if (!el) return;
+  if (['approve', 'ackLead', 'ackTask'].includes(el.dataset.act)) confetti(el, 30); if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault(); A[el.dataset.act]?.(el, e); });
 document.addEventListener('change', (e) => { const el = e.target.closest('[data-change]'); if (el) C[el.dataset.change]?.(el); });
 document.addEventListener('submit', (e) => { const f = e.target.closest('[data-form="comment"]'); if (!f) return; e.preventDefault();
   const input = $('input', f), text = input.value.trim(); if (!text) return; input.value = '';
