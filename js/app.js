@@ -86,46 +86,17 @@ async function run(fn, okMsg) {
 
 /* ---------- small UI pieces ---------- */
 const info = (t) => `<button type="button" class="i" data-act="info" data-info="${esc(t)}" aria-label="More information">i</button>`;
-const CAT_ICONS = [[/food|cater|lunch|dinner|meal/i, '🍽️', '#ff9f0a'], [/drink|snack|bar|bever/i, '🥤', '#ff375f'], [/decor|flower|balloon/i, '🎈', '#bf5af2'],
-  [/helper|\bgis?\b|staff|volunteer/i, '🙋', '#30b0c7'], [/secur|safety/i, '🛡️', '#5e5ce6'], [/venue|hall|location/i, '📍', '#ff453a'], [/photo|video/i, '📸', '#64d2ff'],
-  [/music|entertain|dj|band/i, '🎶', '#ff2d55'], [/transport|bus|shuttle|travel/i, '🚐', '#34c759'], [/invit|rsvp|guest/i, '💌', '#ff6482'], [/gift|prize|award/i, '🎁', '#ffd60a']];
-function catIcon(name) { const h = CAT_ICONS.find(([re]) => re.test(name)); return `<span class="ico" style="--c:${h ? h[2] : '#f5b324'}" aria-hidden="true">${h ? h[1] : '✨'}</span>`; }
-const grad = (id) => 'g' + ([...String(id)].reduce((n, c) => n + c.charCodeAt(0), 0) % 5);
-function dateTile(s) {
-  if (!s) return '<span class="tile"><span class="tile-m">TBC</span><span class="tile-d">?</span></span>';
-  const d = toDate(s); return `<span class="tile"><span class="tile-m">${d.toLocaleDateString('en-ZA', { month: 'short' })}</span><span class="tile-d">${d.getDate()}</span></span>`;
-}
-const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const TAB_ICON = {
-  overview: svg('<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'),
-  mine: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),
-  timeline: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
-  activity: svg('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),
-  access: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.900 1.900 6.500 5.500"/><circle cx="17.500" cy="9" r="2.500"/><path d="M17 14.500c2.500 0 4.300 1.500 4.800 4"/>'),
-};
-const PARTY = ['#f5b324', '#ff375f', '#30d158', '#0a84ff', '#bf5af2', '#ff9f0a', '#ffffff'];
+const wordmark = (cls = '') => `<span class="wm ${cls}"><b>GENIUS<i>.</i></b><small>PREMIUM TUITION</small></span>`;
 const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-function confetti(el, n = 24) {
-  if (calmMotion()) return;
-  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  for (let i = 0; i < n; i++) {
-    const p = document.createElement('i'); p.className = 'cf'; p.style.cssText = `left:${x}px;top:${y}px;background:${PARTY[i % 6]}`;
-    document.body.append(p);
-    const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 100, ms = 700 + Math.random() * 400;
-    p.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 70}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' });
-    setTimeout(() => p.remove(), ms + 50);
-  }
-}
 function showWelcome() {
   document.querySelector('.welcome')?.remove();
-  const first = (S.user.name || nm(me())).split(' ')[0], now = new Date();
-  const w = document.createElement('div'); w.className = 'welcome party'; w.setAttribute('role', 'status');
-  const balloons = [8, 22, 38, 60, 76, 90].map((x, i) => `<i class="w-b" style="left:${x}%;--c:${PARTY[i % 6]};--d:${(i * 0.17).toFixed(2)}s;--t:${(2.8 + (i % 3) * 0.5).toFixed(1)}s"></i>`).join('');
-  const bits = Array.from({ length: 26 }, (_, i) => `<i class="w-c" style="left:${(i * 37) % 100}%;--c:${PARTY[i % 7]};--d:${((i * 0.13) % 1.4).toFixed(2)}s;--t:${(2.2 + (i % 5) * 0.3).toFixed(1)}s"></i>`).join('');
-  w.innerHTML = `<div aria-hidden="true">${balloons}${bits}</div><div class="w-mid"><div class="w-cal" aria-hidden="true"><span>${now.toLocaleDateString('en-ZA', { month: 'short' })}</span><b>${now.getDate()}</b></div><div class="w-hi">Welcome, ${esc(first)}</div><div class="w-pop" aria-hidden="true">🎉</div></div>`;
+  const first = (S.user.name || nm(me())).split(' ')[0], hits = [3, 9, 12, 18, 23];
+  const w = document.createElement('div'); w.className = 'welcome'; w.setAttribute('role', 'status');
+  const cells = Array.from({ length: 28 }, (_, n) => `<i ${hits.includes(n) ? 'class="hit"' : ''} style="--n:${n};--k:${Math.max(0, hits.indexOf(n))}"></i>`).join('');
+  w.innerHTML = `<div class="w-mid"><div class="w-grid" aria-hidden="true">${cells}</div><div class="w-hi">Welcome, <span>${esc(first)}</span></div>${wordmark()}</div>`;
   document.body.append(w);
   const close = () => { w.classList.add('out'); setTimeout(() => w.remove(), 380); };
-  w.addEventListener('click', close); setTimeout(close, calmMotion() ? 1200 : 2300);
+  w.addEventListener('click', close); setTimeout(close, calmMotion() ? 1200 : 2200);
 }
 function showInfo(el) {
   const open = document.querySelector('.pop'), same = open && open._for === el; open?.remove(); if (same) return;
@@ -274,8 +245,7 @@ function paint() {
   if (act) { const el = document.getElementById(act); if (el) { el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); } }
 }
 function view() {
-  if (!S.ready) { document.body.classList.remove('party'); return '<div class="boot">Loading…</div>'; }
-  document.body.classList.toggle('party', !S.user);
+  if (!S.ready) return '<div class="boot">Loading…</div>';
   if (!S.user) return signInView();
   let body;
   if (S.route.page === 'people') body = peopleAdminView();
@@ -284,16 +254,15 @@ function view() {
   else if (!S.ev) body = '<div class="boot">Loading event…</div>';
   else body = S.route.page === 'cat' ? catView(S.route.catId) : eventView();
   return `<header class="bar"><div class="bar-in">
-    <a href="#/"><img class="logo" src="assets/genius-logo.png" alt="Genius Premium Tuition"></a><span class="product">Event Planner</span><span class="spacer"></span>
+    <a href="#/" class="wm-link" aria-label="Genius Premium Tuition, all events" style="text-decoration:none">${wordmark()}</a><span class="product">Event Planner</span><span class="spacer"></span>
     ${isAdmin() ? '<a class="btn ghost small" href="#/people">People</a>' : ''}
     <span class="who">${S.user.photo ? `<img src="${esc(S.user.photo)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="who-name">${esc(nm(me()))}</span></span>
     <button class="btn ghost small" data-act="signOut">Sign out</button></div></header>
   <main class="wrap">${body}</main>`;
 }
 function signInView() {
-  return `<div class="signin"><div class="signin-card"><img src="assets/genius-logo.png" alt="Genius Premium Tuition">
-    <div class="signin-emoji" aria-hidden="true"><span>🎈</span><span>🎉</span><span>🥂</span></div>
-    <h1>Event Planner</h1>
+  return `<div class="signin"><div class="signin-card">${wordmark('big')}
+    <span class="label">Event Planner</span>
     ${S.authError ? `<div class="err">${esc(S.authError)}</div>` : ''}
     <button class="btn primary big" data-act="signIn">Sign in with your Genius Google account</button></div></div>`;
 }
@@ -303,16 +272,16 @@ function listView() {
   const active = sorted.filter((e) => e.status !== 'archived'), archived = sorted.filter((e) => e.status === 'archived').reverse();
   const card = (e) => {
     const d = e.date ? daysTo(e.date) : null;
-    const when = d == null ? 'Date not set' : d > 1 ? `In ${d} days` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : `${-d} days ago`;
+    const when = d == null ? '' : d > 1 ? `in ${d} days` : d === 1 ? 'tomorrow' : d === 0 ? 'today' : `${-d} days ago`;
     const role = isAdmin() ? 'Owner' : ROLE_LABEL[e.roles?.[me()]] || 'Viewer';
     const n = Object.keys(e.cats || {}).length, p = Object.keys(e.roles || {}).length;
-    return `<a class="ev-card ${grad(e.id)}" href="#/e/${e.id}"><div class="ev-card-t">${dateTile(e.date)}<span class="glass">${esc(when)}</span></div>
-      <div class="ev-card-b"><h2>${esc(e.name)}</h2><div class="ev-sub">${esc([e.type, e.city].filter(Boolean).join(' · '))}</div></div>
-      <div class="ev-card-f"><span class="glass">${role}</span><span class="glass">${n} team${n === 1 ? '' : 's'}</span><span class="glass">${p} ${p === 1 ? 'person' : 'people'}</span></div></a>`;
+    return `<a class="card ev-card" href="#/e/${e.id}"><div class="row between"><span class="ev-when">${esc(e.date ? fmtDate(e.date) : 'Date not set')}</span><span class="small muted">${esc(when)}</span></div>
+      <div><h3>${esc(e.name)}</h3><div class="ev-sub">${esc([e.type, e.city].filter(Boolean).join(' · '))}</div></div>
+      <div class="pills"><span class="pill gold">${role}</span><span class="pill">${n} team${n === 1 ? '' : 's'}</span><span class="pill">${p} ${p === 1 ? 'person' : 'people'}</span></div></a>`;
   };
-  return `<div class="row between"><h1 class="large">Events</h1>${canCreate() ? '<button class="btn primary" data-act="eventDialog">＋ New event</button>' : ''}</div>
-    ${active.length ? `<div class="grid ev-grid">${active.map(card).join('')}</div>` : `<div class="card empty-card"><div class="big-emoji" aria-hidden="true">🎉</div><p class="empty">No events yet ${info(canCreate() ? 'Start one with New event.' : 'When an organiser adds you to an event, it will show here.')}</p></div>`}
-    ${archived.length ? `<div><button class="btn tinted" data-act="toggleArchived">${S.showArchived ? 'Hide' : 'Show'} past events (${archived.length})</button></div>${S.showArchived ? `<div class="grid ev-grid past">${archived.map(card).join('')}</div>` : ''}` : ''}`;
+  return `<div class="row between"><h1 class="large">Events</h1>${canCreate() ? '<button class="btn dashed" data-act="eventDialog">+ New Event</button>' : ''}</div>
+    ${active.length ? `<div class="grid">${active.map(card).join('')}</div>` : `<div class="card empty-card"><p class="empty row">No events yet ${info(canCreate() ? 'Start one with New Event.' : 'When an organiser adds you to an event, it will show here.')}</p></div>`}
+    ${archived.length ? `<div><button class="btn" data-act="toggleArchived">${S.showArchived ? 'Hide' : 'Show'} past events (${archived.length})</button></div>${S.showArchived ? `<div class="grid past">${archived.map(card).join('')}</div>` : ''}` : ''}`;
 }
 
 /* ----- event page ----- */
@@ -325,19 +294,19 @@ const isOverdue = (t) => t.due && t.status !== 'done' && t.due < today();
 function eventHead() {
   const e = S.ev; const orgs = Object.entries(e.roles || {}).filter(([, r]) => r === 'organiser').map(([em]) => nm(em));
   const d = e.date ? daysTo(e.date) : null;
-  const count = d == null ? '' : d > 1 ? `${d} days to go` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today 🎉' : 'Done and dusted';
-  return `<div class="hero ${grad(e.id)}"><div class="row between"><a class="back" href="#/">‹ Events</a>
-      ${manages() ? `<div class="row"><button class="glass tap" data-act="eventDialog" data-edit="1">Edit</button><button class="glass tap" data-act="archive">${e.status === 'archived' ? 'Reopen' : 'Archive'}</button></div>` : ''}</div>
-    <div class="hero-row">${dateTile(e.date)}<div class="grow"><h1>${esc(e.name)}</h1>
-      <div class="hero-meta">${esc([fmtLong(e.date), e.type].filter(Boolean).join(' · '))}</div>
-      <div class="hero-meta">${esc([e.venue, e.city].filter(Boolean).join(', '))}</div></div></div>
-    <div class="hero-f">${count ? `<span class="glass strong">${count}</span>` : ''}<span class="glass">Organiser: ${esc(orgs.join(', ') || 'not set')}</span>${e.status === 'archived' ? '<span class="glass">Archived</span>' : ''}</div></div>`;
+  const count = d == null ? '' : d > 1 ? `${d} days to go` : d === 1 ? 'Tomorrow' : d === 0 ? 'Today' : 'Past';
+  return `<a class="back" href="#/">‹ Events</a>
+  <div class="hero"><div><h1>${esc(e.name)}</h1>
+      <div class="hero-meta">${esc([e.type, [e.venue, e.city].filter(Boolean).join(', ')].filter(Boolean).join(' · '))}</div>
+      <div class="hero-meta">Main organiser: ${esc(orgs.join(', ') || 'not set')}</div></div>
+    <div class="hero-side"><div><div class="hero-meta" style="margin:0">${esc(fmtLong(e.date))}</div>${count ? `<div class="count">${count}</div>` : ''}</div>
+      <div class="row">${e.status === 'archived' ? '<span class="pill">Archived</span>' : ''}${manages() ? `<button class="btn small" data-act="eventDialog" data-edit="1">Edit</button><button class="btn small" data-act="archive">${e.status === 'archived' ? 'Reopen' : 'Archive'}</button>` : ''}</div></div></div>`;
 }
 function eventView() {
-  const tabs = [['overview', 'Overview'], ['mine', 'My tasks'], ['timeline', 'Timeline'], ['activity', 'Activity']];
+  const tabs = [['overview', 'Overview'], ['mine', 'My Tasks'], ['timeline', 'Timeline'], ['activity', 'Activity']];
   if (manages()) tabs.push(['access', 'People']);
   const body = { overview: overviewTab, mine: mineTab, timeline: timelineTab, activity: activityTab, access: accessTab }[S.tab] || overviewTab;
-  return `${eventHead()}<nav class="seg" aria-label="Sections">${tabs.map(([k, l]) => `<a href="#" data-act="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${TAB_ICON[k]}<span>${l}</span></a>`).join('')}</nav>${body()}`;
+  return `${eventHead()}<nav class="seg" aria-label="Sections">${tabs.map(([k, l]) => `<a href="#" data-act="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</a>`).join('')}</nav>${body()}`;
 }
 function attentionCards() {
   const out = [];
@@ -363,7 +332,7 @@ function overviewTab() {
   const theme = seesSection('theme')
     ? `<div class="card"><div class="row between"><span class="label">Theme</span>${manages() ? '<button class="btn small ghost" data-act="themeDialog">Edit</button>' : ''}</div>
        <p class="pre">${S.secure.theme?.text ? esc(S.secure.theme.text) : '<span class="muted">No theme has been set yet.</span>'}</p>${visLine(e.sections?.theme)}</div>`
-    : `<div class="card locked"><span class="label">Theme</span><div class="row"><span class="pill">🔒 Restricted</span>${info('You have not been given access to the theme.')}</div></div>`;
+    : `<div class="card locked"><span class="label">Theme</span><div class="row"><span class="pill">Restricted</span>${info('You have not been given access to the theme.')}</div></div>`;
   let budget;
   if (seesSection('budget')) {
     let lo = 0, hi = 0, act = 0, any = false;
@@ -373,12 +342,12 @@ function overviewTab() {
       <div class="kv"><span>Overall budget</span><b class="num">${range(ob.min, ob.max)}</b></div>
       <div class="kv"><span>Allocated across teams</span><b class="num">${any ? range(lo, hi) : 'Nothing yet'}</b></div>
       <div class="kv"><span>Spent so far</span><b class="num">${money(act) || 'R0'}</b></div>${ob.notes ? `<p class="small muted pre">${esc(ob.notes)}</p>` : ''}${visLine(e.sections?.budget)}</div>`;
-  } else budget = `<div class="card locked"><span class="label">Budget</span><div class="row"><span class="pill">🔒 Restricted</span>${info('You have not been given access to the budget.')}</div></div>`;
+  } else budget = `<div class="card locked"><span class="label">Budget</span><div class="row"><span class="pill">Restricted</span>${info('You have not been given access to the budget.')}</div></div>`;
   const cats = catsSorted();
   return `${attentionCards()}
     ${over.length && manages() ? `<div class="card alert"><h3>${over.length} overdue</h3><ul class="list">${over.map((t) => taskRow(t, true)).join('')}</ul></div>` : ''}
     <div class="grid two">${theme}${budget}</div>
-    <div class="row between"><h2>Teams</h2>${manages() ? '<button class="btn primary" data-act="catDialog">＋ Add</button>' : ''}</div>
+    <div class="row between"><h2>Teams</h2>${manages() ? '<button class="btn dashed" data-act="catDialog">+ Add Team</button>' : ''}</div>
     ${cats.length ? `<div class="grid">${cats.map(catCard).join('')}</div>` : '<div class="card"><p class="empty">Nothing has been added yet.</p></div>'}`;
 }
 function visLine(p) {
@@ -391,18 +360,18 @@ function waPill(wa) {
   return wa.created ? '<span class="pill good">WhatsApp group created</span>' : '<span class="pill warn">WhatsApp group not created yet</span>';
 }
 function catCard(c) {
-  if (!seesCat(c.id)) return `<div class="card locked"><div class="row">${catIcon(c.name)}<h3 class="grow">${esc(c.name)}</h3><span class="pill">🔒 Restricted</span>${info('You have not been given access to this team\'s plan. Ask the main organiser if you need it.')}</div><div class="small muted">Lead: ${esc(nm(c.lead))}</div></div>`;
+  if (!seesCat(c.id)) return `<div class="card locked"><div class="row"><h3 class="grow">${esc(c.name)}</h3><span class="pill">Restricted</span>${info('You have not been given access to this team\'s plan. Ask the main organiser if you need it.')}</div><div class="small muted">Lead: ${esc(nm(c.lead))}</div></div>`;
   const st = S.cats[c.id] || { doc: {}, tasks: [], comments: [] };
   const done = st.tasks.filter((t) => t.status === 'done').length, total = st.tasks.length, over = st.tasks.filter(isOverdue).length;
   const next = st.tasks.filter((t) => t.status !== 'done' && t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
   const ap = st.doc.approvalMode === 'review' ? APPROVAL[st.doc.approval?.status || 'draft'] : null;
   const acked = c.lead && st.doc.leadAck?.email === c.lead;
-  return `<a class="card cat-card" href="#/e/${S.evId}/c/${c.id}"><div class="row">${catIcon(c.name)}<div class="grow"><h3>${esc(c.name)}</h3>
+  return `<a class="card cat-card" href="#/e/${S.evId}/c/${c.id}"><div class="row"><div class="grow"><h3>${esc(c.name)}</h3>
       <div class="small muted">${esc(nm(c.lead))} ${c.lead ? (acked ? '<span class="dot good" title="Confirmed"></span>' : '<span class="dot warn" title="Not confirmed yet"></span>') : ''}</div></div>
-      ${over ? `<span class="pill bad">${over} overdue</span>` : total && done === total ? '<span class="pill good">Done</span>' : ''}<span class="chev" aria-hidden="true">›</span></div>
+      ${over ? `<span class="pill bad">${over} overdue</span>` : total && done === total ? '<span class="pill good">Done</span>' : `<span class="pill num">${done}/${total}</span>`}</div>
     <div><div class="bar-track"><div class="bar-fill" style="width:${total ? Math.round(done / total * 100) : 0}%"></div></div><div class="small muted" style="margin-top:6px">${total ? `${done} of ${total} done` : 'No tasks yet'}${next ? ` · next ${esc(fmtDate(next.due))}` : ''}</div></div>
     ${st.budget ? `<div class="kv"><span>Budget</span><b class="num">${range(st.budget.min, st.budget.max)}${st.budget.actual ? ` · spent ${money(st.budget.actual)}` : ''}</b></div>` : ''}
-    <div class="pills">${ap ? `<span class="pill ${ap[1]}">${ap[0]}</span>` : ''}${st.doc.wa?.needed ? waPill(st.doc.wa) : ''}${st.comments.length ? `<span class="pill">💬 ${st.comments.length}</span>` : ''}</div></a>`;
+    <div class="pills">${ap ? `<span class="pill ${ap[1]}">${ap[0]}</span>` : ''}${st.doc.wa?.needed ? waPill(st.doc.wa) : ''}${st.comments.length ? `<span class="pill">${st.comments.length} comment${st.comments.length === 1 ? '' : 's'}</span>` : ''}</div></a>`;
 }
 function taskRow(t, showCat) {
   const mineT = t.owner === me(), canEdit = leads(t.catId) || mineT, over = isOverdue(t), done = t.status === 'done';
@@ -468,9 +437,9 @@ function accessTab() {
 /* ----- category page ----- */
 function catView(catId) {
   const c = S.ev.cats?.[catId];
-  const crumbs = `<a class="back dark" href="#/e/${S.evId}">‹ ${esc(S.ev.name)}</a>`;
+  const crumbs = `<a class="back" href="#/e/${S.evId}">‹ ${esc(S.ev.name)}</a>`;
   if (!c) return `${crumbs}<div class="card"><p>This team no longer exists.</p></div>`;
-  if (!seesCat(catId)) return `${crumbs}<div class="card locked"><div class="row">${catIcon(c.name)}<h2 class="grow">${esc(c.name)}</h2><span class="pill">🔒 Restricted</span>${info('You have not been given access to this team\'s plan. Ask the main organiser if you need it.')}</div></div>`;
+  if (!seesCat(catId)) return `${crumbs}<div class="card locked"><div class="row"><h3 class="grow">${esc(c.name)}</h3><span class="pill">Restricted</span>${info('You have not been given access to this team\'s plan. Ask the main organiser if you need it.')}</div></div>`;
   const st = S.cats[catId] || { doc: {}, tasks: [], items: [], comments: [], activity: [] };
   const d = st.doc, L = leads(catId), M = manages(), acked = c.lead && d.leadAck?.email === c.lead;
   const tasks = st.tasks.map((t) => ({ ...t, catId, catName: c.name }));
@@ -479,14 +448,14 @@ function catView(catId) {
   const total = live.reduce((s, i) => s + (Number(i.cost) || 0), 0);
   const wa = d.wa || {};
   return `${crumbs}
-  <div class="ev-head"><div class="row between"><div class="row">${catIcon(c.name)}<h1 class="large">${esc(c.name)}</h1></div>${M ? `<div class="row"><button class="btn small" data-act="catDialog" data-cat="${catId}">Edit</button><button class="btn small danger" data-act="removeCat" data-cat="${catId}">Remove</button></div>` : ''}</div>
+  <div class="ev-head"><div class="row between"><h1 class="large">${esc(c.name)}</h1>${M ? `<div class="row"><button class="btn small" data-act="catDialog" data-cat="${catId}">Edit</button><button class="btn small danger solid" data-act="removeCat" data-cat="${catId}">Remove</button></div>` : ''}</div>
     <div class="ev-meta"><span>Lead: <b>${esc(nm(c.lead))}</b> ${c.lead ? (acked ? '<span class="pill good">Confirmed</span>' : '<span class="pill warn">Not confirmed yet</span>') : ''}</span>
       ${c.team?.length ? `<span>Team: ${esc(c.team.map(nm).join(', '))}</span>` : ''}${d.due ? `<span>Finish by ${esc(fmtDate(d.due))}</span>` : ''}</div>
     ${c.lead === me() && !acked ? `<div><button class="btn primary" data-act="ackLead" data-cat="${catId}">Yes, I have this</button></div>` : ''}
     ${d.brief ? `<div class="card"><span class="label">What is needed</span><p class="pre">${esc(d.brief)}</p></div>` : ''}</div>
   <div class="grid two">
     <div class="card"><span class="label">Budget</span>${st.budget ? `<div class="kv"><span>Allowed</span><b class="num">${range(st.budget.min, st.budget.max)}</b></div>
-      <div class="kv"><span>Spent so far</span><b class="num">${money(st.budget.actual || 0)}</b></div>${L ? `<div><button class="btn small" data-act="spendDialog" data-cat="${catId}">Update spend</button></div>` : ''}` : `<div class="row"><span class="pill">🔒 Restricted</span>${info('You have not been given access to budgets.')}</div>`}</div>
+      <div class="kv"><span>Spent so far</span><b class="num">${money(st.budget.actual || 0)}</b></div>${L ? `<div><button class="btn small" data-act="spendDialog" data-cat="${catId}">Update spend</button></div>` : ''}` : `<div class="row"><span class="pill">Restricted</span>${info('You have not been given access to budgets.')}</div>`}</div>
     <div class="card"><span class="label">WhatsApp group</span><div class="pills">${waPill(wa)}</div>
       ${wa.link ? `<a class="small" href="${esc(wa.link)}" target="_blank" rel="noopener">Open the group link</a>` : ''}${L ? `<div><button class="btn small" data-act="waDialog" data-cat="${catId}">Update</button></div>` : ''}</div>
   </div>
@@ -511,7 +480,7 @@ function peopleAdminView() {
   if (!isAdmin()) return '<div class="card"><p>Only owners can manage people.</p></div>';
   const rows = Object.entries(S.users).sort((a, b) => nm(a[0]).localeCompare(nm(b[0])));
   const roles = { admin: 'Owner: sees and approves everything', creator: 'Can create events', member: 'Member' };
-  return `<a class="back dark" href="#/">‹ Events</a><div class="row between"><h1 class="large">People ${info(`Anyone with a @${DOMAIN} account can sign in, but they only see events they have been added to.`)}</h1><button class="btn primary" data-act="userDialog">Add a person</button></div>
+  return `<a class="back" href="#/">‹ Events</a><div class="row between"><h1 class="large">People ${info(`Anyone with a @${DOMAIN} account can sign in, but they only see events they have been added to.`)}</h1><button class="btn primary" data-act="userDialog">Add a person</button></div>
   <div class="card"><div class="table-wrap"><table><thead><tr><th>Person</th><th>Access</th></tr></thead><tbody>${rows.map(([em, u]) => `<tr><td><b>${esc(nm(em))}</b><div class="small faint">${esc(em)}${u.lastSeen ? '' : ' · has not signed in yet'}</div></td>
     <td><select class="field" id="ur-${esc(em)}" aria-label="Access for ${esc(nm(em))}" data-change="setUserRole" data-email="${esc(em)}" ${em === me() ? 'disabled' : ''}>${Object.entries(roles).map(([k, l]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`;
 }
@@ -738,7 +707,7 @@ async function setTask(catId, id, v) {
   log(catId, v === 'done' ? `completed "${t.title}"` : v === 'doing' ? `started "${t.title}"` : `moved "${t.title}" back to to do`);
 }
 A.taskToggle = (el) => { const t = S.cats[el.dataset.cat].tasks.find((x) => x.id === el.dataset.id), v = t.status === 'done' ? 'todo' : 'done';
-  if (v === 'done') { el.className = 'chk s-done'; confetti(el, 16); }
+  if (v === 'done') el.className = 'chk s-done';
   run(() => setTask(el.dataset.cat, el.dataset.id, v)); };
 A.taskBusy = (el) => { const t = S.cats[el.dataset.cat].tasks.find((x) => x.id === el.dataset.id);
   run(() => setTask(el.dataset.cat, el.dataset.id, t.status === 'doing' ? 'todo' : 'doing')); };
@@ -749,8 +718,7 @@ C.setRole = (el) => run(async () => { const roles = { ...S.ev.roles, [el.dataset
 C.setDigest = (el) => run(async () => { await updateDoc(evRef(), { ['digest.' + el.dataset.aud]: el.value }); log(null, `set update emails for ${AUDIENCE[el.dataset.aud][0].toLowerCase()} to ${FREQ[el.value].toLowerCase()}`); }, 'Saved.');
 C.setUserRole = (el) => run(() => updateDoc(doc(db, 'users', el.dataset.email), { role: el.value }), 'Saved.');
 
-document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.dataset.act !== 'info') document.querySelector('.pop')?.remove(); if (!el) return;
-  if (['approve', 'ackLead', 'ackTask'].includes(el.dataset.act)) confetti(el, 30); if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault(); A[el.dataset.act]?.(el, e); });
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.dataset.act !== 'info') document.querySelector('.pop')?.remove(); if (!el) return; if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault(); A[el.dataset.act]?.(el, e); });
 document.addEventListener('change', (e) => { const el = e.target.closest('[data-change]'); if (el) C[el.dataset.change]?.(el); });
 document.addEventListener('submit', (e) => { const f = e.target.closest('[data-form="comment"]'); if (!f) return; e.preventDefault();
   const input = $('input', f), text = input.value.trim(); if (!text) return; input.value = '';
