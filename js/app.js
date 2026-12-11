@@ -450,6 +450,30 @@ function mineTab() {
   return `${leading.length ? `<div class="card"><span class="label">You are leading</span><div class="pills">${leading.map((c) => `<a class="pill gold" href="#/e/${S.evId}/c/${c.id}">${esc(c.name)}</a>`).join('')}</div></div>` : ''}
     <div class="card"><h2>Your tasks</h2>${mine.length ? `<ul class="list">${mine.map((t) => taskRow(t, true)).join('')}</ul>` : '<p class="empty">Nothing is assigned to you on this event.</p>'}</div>`;
 }
+// A horizontal line from the earliest date to the event, with a dot per dated task.
+function railHtml(tasks) {
+  const e = S.ev, t0 = today(), dated = tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
+  if (!dated.length) return '';
+  const all = [t0, ...dated.map((t) => t.due)]; if (e.date) all.push(e.date);
+  const start = all.reduce((a, b) => (a < b ? a : b)), end = all.reduce((a, b) => (a > b ? a : b));
+  const span = Math.max(1, (toDate(end) - toDate(start)) / 864e5);
+  const pos = (d) => ((toDate(d) - toDate(start)) / 864e5) / span * 100;
+  const marks = dated.map((t) => ({ x: pos(t.due), title: t.title, sub: `${fmtDate(t.due)} · ${nm(t.owner)}`, href: `#/e/${S.evId}/c/${t.catId}`,
+    cls: t.status === 'done' ? 'done' : isOverdue(t) ? 'over' : t.status === 'doing' ? 'doing' : '' }));
+  if (e.date) marks.push({ x: pos(e.date), title: e.name, sub: `${fmtDate(e.date)} · Event day`, cls: 'ev' });
+  marks.sort((a, b) => a.x - b.x);
+  // four label lanes (near/far, above/below) so labels that fall close together do not overlap
+  const last = [-99, -99, -99, -99]; let far = false;
+  const html = marks.map((m) => {
+    let lane = [0, 1, 2, 3].find((l) => m.x - last[l] >= 17); if (lane === undefined) lane = last.indexOf(Math.min(...last));
+    last[lane] = m.x; if (lane > 1) far = true;
+    const inner = `<span class="rail-l"><b>${esc(m.title)}</b><small>${esc(m.sub)}</small></span><i></i>`, attrs = `class="rail-m l${lane} ${m.cls}" style="left:${m.x.toFixed(2)}%" title="${esc(m.title + ' · ' + m.sub)}"`;
+    return m.href ? `<a ${attrs} href="${m.href}">${inner}</a>` : `<span ${attrs}>${inner}</span>`;
+  }).join('');
+  const tx = pos(t0);
+  return `<div class="card"><h2>Timeline</h2><div class="rail-wrap"><div class="rail ${far ? '' : 'near'}"><div class="rail-fill" style="width:${tx.toFixed(2)}%"></div>
+    <span class="rail-today" style="left:${tx.toFixed(2)}%"><small>Today</small></span>${html}</div></div></div>`;
+}
 function timelineTab() {
   const tasks = allTasks(), t0 = today(), wk = new Date(toDate(t0).getTime() + 7 * 864e5);
   const open = tasks.filter((t) => t.status !== 'done');
@@ -462,7 +486,7 @@ function timelineTab() {
   ];
   const html = groups.filter((g) => g[1].length).map(([h, list, cls]) =>
     `<div class="group-h ${cls || ''}">${h} (${list.length})</div><ul class="list">${list.sort((a, b) => (a.due || '').localeCompare(b.due || '')).map((t) => taskRow(t, true)).join('')}</ul>`).join('');
-  return `<div class="card">${html || '<p class="empty">No tasks yet. Tasks are added inside each team.</p>'}${S.ev.date ? `<div class="group-h">Event day</div><div><b>${esc(fmtLong(S.ev.date))}</b></div>` : ''}</div>`;
+  return `${railHtml(tasks)}<div class="card">${html || '<p class="empty">No tasks yet. Tasks are added inside each team.</p>'}${S.ev.date ? `<div class="group-h">Event day</div><div><b>${esc(fmtLong(S.ev.date))}</b></div>` : ''}</div>`;
 }
 function feedHtml(list) {
   return list.length ? `<ul class="list feed">${list.map((a) => `<li><div class="grow"><b>${esc(nm(a.by))}</b> ${esc(a.text)}${a.cat ? ` <span class="faint">· ${esc(a.cat)}</span>` : ''}</div><span class="when">${esc(fmtWhen(a.at))}</span></li>`).join('')}</ul>` : '<p class="empty">Nothing has happened yet.</p>';
